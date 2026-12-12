@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>小熊酱 - 登录</title>
+  <link rel="stylesheet" href="login.css">
+</head>
+<body>
+  <div class="page">
+    <header>
+      <div class="topbar">
+        <h1>小熊酱登录器</h1>
+        <nav class="top-menu">
+          <button class="btn-ghost" id="settingsBtn" title="基础设置、答题器与 AI 模型">设置</button>
+          <button class="btn-ghost" id="trayBtn" title="最小化到系统托盘，右击托盘图标可选号登录；已开的账号再点一次则隐藏/显示其窗口">最小化托盘</button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="panel left">
+        <div class="panel-title">已保存账号</div>
+        <div class="hint">点击账号 = 立即登录 · ▲▼ 调整顺序 · ✎ 编辑</div>
+        <div class="account-list" id="accountList"></div>
+        <button class="btn-gold" id="addBtn">＋ 添加账号</button>
+      </section>
+
+      <section class="panel right">
+        <div class="form">
+          <div class="form-title">登录 4399 账号</div>
+
+          <label class="field-label" for="userField">账号</label>
+          <input id="userField" type="text" placeholder="4399 账号" autocomplete="off" spellcheck="false">
+
+          <label class="field-label" for="passField">密码</label>
+          <input id="passField" type="password" placeholder="密码" autocomplete="off">
+
+          <button class="btn-gold login" id="loginBtn">登&nbsp;&nbsp;录</button>
+
+          <div class="message" id="message">从左侧点击账号，或手动输入后登录</div>
+          <div class="window-count" id="windowCount"></div>
+          <div class="hint-bottom">登录后自动进入游戏 · 每个窗口独立账号 Cookie · 缩到托盘后右击托盘图标可选号登录，已开的账号再点一次隐藏/显示</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- launcher settings -->
+  <div class="modal-mask hidden" id="settingsModal">
+    <section class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <header class="settings-head">
+        <div>
+          <div class="settings-title" id="settingsTitle">设置</div>
+          <div class="settings-sub">配置保存在本机，不会上传账号信息</div>
+        </div>
+        <button class="settings-close" id="settingsClose" aria-label="关闭">×</button>
+      </header>
+      <div class="settings-body">
+        <nav class="settings-nav">
+          <button class="settings-tab on" data-settings-tab="basic">基础设置</button>
+          <button class="settings-tab" data-settings-tab="answer">答题器设置</button>
+          <button class="settings-tab" data-settings-tab="models">AI 模型</button>
+        </nav>
+        <div class="settings-content">
+          <section class="settings-pane on" data-settings-pane="basic">
+            <h2>背景配色</h2>
+            <div class="theme-options">
+              <label class="theme-card">
+                <input type="radio" name="theme" value="current">
+                <span class="theme-swatch theme-current"></span>
+                <span><b>当前配色</b><small>深色 · 金色点缀</small></span>
+              </label>
+              <label class="theme-card">
+                <input type="radio" name="theme" value="fresh">
+                <span class="theme-swatch theme-fresh"></span>
+                <span><b>小清新</b><small>薄荷绿 · 暖白</small></span>
+              </label>
+            </div>
+          </section>
+          <section class="settings-pane" data-settings-pane="answer">
+            <h2>答题器设置</h2>
+            <label class="setting-toggle"><input type="checkbox" id="answerAi"> 启用 AI 辅助答题</label>
+            <p class="setting-help">先查本地向量库，未命中时调用当前启用模型；模型不可用则不随机作答，并跳过该题。</p>
+            <label class="setting-label" for="vectorPath">向量库位置</label>
+            <div class="path-row">
+              <input id="vectorPath" type="text" placeholder="默认：程序目录 data/vector-db" readonly>
+              <button class="btn-ghost" id="vectorBrowse">浏览…</button>
+              <button class="btn-ghost" id="vectorClear">清除</button>
+            </div>
+            <p class="setting-help">用于本地题库/知识检索。目录由你选择，不会自动下载或扫描其它位置。</p>
+          </section>
+          <section class="settings-pane" data-settings-pane="models">
+            <h2>模型配置</h2>
+            <p class="setting-help">调用 AI 时，游戏问题/战况会发送给你选择的模型服务商；登录密码与 Cookie 不会发送。</p>
+            <div class="model-presets">
+              <button class="btn-ghost" data-model-preset="sensenova">＋ 日日新 SenseNova</button>
+              <button class="btn-ghost" data-model-preset="openai">＋ OpenAI</button>
+              <button class="btn-ghost" data-model-preset="deepseek">＋ DeepSeek</button>
+              <button class="btn-ghost" data-model-preset="custom">＋ 自定义兼容接口</button>
+            </div>
+            <div class="model-layout">
+              <div class="model-list" id="modelList"></div>
+              <div class="model-editor">
+                <div class="setting-label">模型名称</div>
+                <input id="modelName" type="text" placeholder="例如：DeepSeek 主力">
+                <div class="setting-label">API 地址（兼容 OpenAI Chat Completions）</div>
+                <input id="modelBaseUrl" type="text" placeholder="https://api.example.com/v1">
+                <div class="setting-label">模型 ID</div>
+                <input id="modelId" type="text" placeholder="例如：deepseek-chat">
+                <div class="setting-label">API Key</div>
+                <input id="modelApiKey" type="password" placeholder="留空则保留已保存的 Key" autocomplete="new-password">
+                <div class="model-actions">
+                  <button class="btn-gold small" id="modelSave">保存模型</button>
+                  <button class="btn-ghost small" id="modelDelete">删除</button>
+                </div>
+                <p class="setting-help" id="modelHint">可添加多个模型并选择一个启用。API Key 使用系统加密保存在本机。</p>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+      <footer class="settings-foot">
+        <span id="sessionPort">游戏会话端口：启动中…</span>
+        <span class="settings-foot-actions">
+          <span class="settings-save-state" id="settingsSaveState"></span>
+          <button class="btn-gold small" id="settingsSave">保存设置</button>
+        </span>
+      </footer>
+    </section>
+  </div>
+
+  <!-- add / edit account modal -->
+  <div class="modal-mask hidden" id="addModal">
+    <div class="modal">
+      <div class="modal-title" id="addModalTitle">添加账号</div>
+      <div class="modal-sub" id="addModalSub">保存多个账号，方便多开登录</div>
+      <input id="modalUser" type="text" placeholder="账号（必填）" autocomplete="off">
+      <input id="modalPass" type="password" placeholder="密码（必填）" autocomplete="off">
+      <input id="modalNote" type="text" placeholder="备注（可选）" autocomplete="off">
+      <div class="modal-actions">
+        <button class="btn-gold small" id="modalSave">保存</button>
+        <button class="btn-ghost small" id="modalCancel">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- confirm modal -->
+  <div class="modal-mask hidden" id="confirmModal">
+    <div class="modal">
+      <div class="modal-title">删除账号</div>
+      <div class="modal-sub" id="confirmText">确定删除吗？</div>
+      <div class="modal-actions">
+        <button class="btn-danger small" id="confirmYes">删除</button>
+        <button class="btn-ghost small" id="confirmNo">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- captcha modal -->
+  <div class="modal-mask hidden" id="captchaModal">
+    <div class="modal">
+      <div class="modal-title">需要输入验证码</div>
+      <div class="modal-sub">4399 要求验证后才能登录该账号</div>
+      <img id="captchaImg" class="captcha-img" alt="验证码" title="点击换一张" draggable="false">
+      <div class="captcha-row">
+        <input id="captchaInput" type="text" placeholder="请输入验证码" autocomplete="off" spellcheck="false" maxlength="8">
+        <button class="btn-ghost small" id="captchaRefreshBtn">换一张</button>
+      </div>
+      <div class="captcha-err" id="captchaErr"></div>
+      <div class="modal-actions">
+        <button class="btn-gold small" id="captchaOk">确定登录</button>
+        <button class="btn-ghost small" id="captchaCancel">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="login.js"></script>
+  <script src="login-settings.js"></script>
+</body>
+</html>

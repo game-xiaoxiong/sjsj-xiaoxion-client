@@ -1,0 +1,27 @@
+.DS_Store
+__pycache__/
+*.pyc
+.idea
+# ElectronHost 构建产物
+ElectronHost/node_modules/
+ElectronHost/build/
+小熊酱登录器-Chromium87-Windows.zip
+
+# SWF 本地资源仓库（由「更新资源文件」/ tools/import-res-cache.js 生成，不入库）
+ElectronHost/flashsource/
+
+# PK 回放与训练产物（运行期数据，不入库）
+ElectronHost/data/pk-replay/
+ElectronHost/data/pk-training/
+ElectronHost/data/pk-policy*.json
+
+# 运行期日志
+*.log
+*.txt
+# 账号密码（明文，不入库；已迁移到 %APPDATA%\小熊酱登录器\accounts.json，下面两条为旧位置防回归）
+output/accounts.json
+ElectronHost/resources/accounts.json
+
+# 本地验证脚本与测试（不入库）
+/test/
+.openidea/

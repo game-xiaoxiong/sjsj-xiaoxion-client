@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小熊酱登录器 · 功能介绍</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2431; --line:#30363d;
+    --fg:#e6edf3; --muted:#9da7b3; --accent:#4da3ff; --accent2:#7ee787;
+    --warn:#f0b429; --danger:#ff7b72; --code:#0b0f14; --violet:#bc8cff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+       font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{display:flex;align-items:flex-start;gap:24px;max-width:1380px;margin:0 auto;padding:24px}
+  nav{position:sticky;top:16px;flex:0 0 258px;background:var(--panel);border:1px solid var(--line);
+      border-radius:10px;padding:14px 16px;max-height:calc(100vh - 32px);overflow:auto}
+  nav h3{margin:0 0 8px;font-size:13px;color:var(--muted);letter-spacing:.08em}
+  nav a{display:block;padding:3px 6px;border-radius:6px;font-size:13.5px;color:var(--fg)}
+  nav a:hover{background:var(--panel2);text-decoration:none}
+  nav .sub{padding-left:16px;color:var(--muted);font-size:13px}
+  nav .grp{margin-top:10px}
+  main{flex:1;min-width:0}
+  header.hero{background:linear-gradient(135deg,#16283f,#101822);border:1px solid var(--line);
+      border-radius:12px;padding:26px 28px;margin-bottom:24px}
+  header.hero h1{margin:0 0 6px;font-size:27px}
+  header.hero p{margin:6px 0 0;color:var(--muted)}
+  section{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+          padding:22px 26px;margin-bottom:22px}
+  h2{font-size:21px;margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+  h3{font-size:17px;margin:26px 0 8px;color:#cfe4ff}
+  h3:first-of-type{margin-top:8px}
+  h4{font-size:15px;margin:18px 0 6px;color:#b7d6ff}
+  p{margin:8px 0}
+  ul,ol{margin:8px 0;padding-left:22px}
+  li{margin:4px 0}
+  code{background:var(--code);border:1px solid var(--line);border-radius:5px;
+       padding:1px 6px;font-family:Consolas,Monaco,monospace;font-size:13px;word-break:break-all}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:14px 16px;
+      overflow:auto;font-family:Consolas,Monaco,monospace;font-size:13px;line-height:1.6}
+  table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--panel2);color:#cfe4ff;font-weight:600;white-space:nowrap}
+  tr:nth-child(even) td{background:rgba(255,255,255,.018)}
+  .tag{display:inline-block;padding:1px 8px;border-radius:20px;font-size:12px;
+       border:1px solid var(--line);background:var(--panel2);color:var(--muted);margin-right:6px}
+  .tag.key{border-color:#2b5c92;color:#8fc2ff}
+  .tag.ai{border-color:#2f6b45;color:#7ee787}
+  .tag.warn{border-color:#7a5b17;color:var(--warn)}
+  .tag.v{border-color:#5b3f92;color:var(--violet)}
+  .box{border-left:3px solid var(--accent);background:var(--panel2);padding:10px 14px;
+       border-radius:0 8px 8px 0;margin:12px 0}
+  .box.warn{border-left-color:var(--warn)}
+  .box.ok{border-left-color:var(--accent2)}
+  .box.danger{border-left-color:var(--danger)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin:12px 0}
+  .card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .card h4{margin-top:0}
+  .muted{color:var(--muted)}
+  .kbd{display:inline-block;min-width:44px;text-align:center;background:#232b36;border:1px solid #3c4553;
+       border-bottom-width:3px;border-radius:6px;padding:2px 8px;font-family:Consolas,monospace;
+       font-size:13px;color:#e6edf3}
+  .pill{display:inline-block;padding:0 7px;border-radius:4px;font-size:12px;font-weight:600;
+        background:#14321f;color:#7ee787;border:1px solid #2f6b45}
+  .pill.off{background:#2a1f14;color:var(--warn);border-color:#7a5b17}
+  .pill.new{background:#221a33;color:var(--violet);border-color:#5b3f92}
+  footer{text-align:center;color:var(--muted);font-size:13px;padding:20px 0 40px}
+  @media (max-width:980px){ .wrap{flex-direction:column} nav{position:static;width:100%;flex:none} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<nav>
+  <h3>目录</h3>
+  <a href="#top">顶部 · 本版概览</a>
+
+  <div class="grp"><a href="#launcher">一、小熊酱登录器</a>
+  <a href="#env" class="sub">1.1 环境要求</a>
+  <a href="#layout" class="sub">1.2 目录结构</a>
+  <a href="#login" class="sub">1.3 登录 / 多开 / 托盘</a>
+  <a href="#settings" class="sub">1.4 设置与 AI 模型</a>
+  <a href="#storage" class="sub">1.5 数据存放位置</a>
+  <a href="#build" class="sub">1.6 构建 / 运行 / 测试</a>
+  <a href="#impl" class="sub">1.7 实现要点</a>
+  </div>
+
+  <div class="grp"><a href="#hook">二、游戏内 Hook 框架</a>
+  <a href="#hook-how" class="sub">2.1 改代码与生效</a>
+  <a href="#hook-files" class="sub">2.2 源码文件结构</a>
+  </div>
+
+  <div class="grp"><a href="#menu">三、功能菜单总览</a>
+  <a href="#menu-basic" class="sub">3.1 基础</a>
+  <a href="#menu-farm" class="sub">3.2 刷材料</a>
+  <a href="#menu-pk" class="sub">3.3 PK</a>
+  <a href="#menu-other" class="sub">3.4 其他</a>
+  </div>
+
+  <div class="grp"><a href="#keys">四、键盘与按键说明</a>
+  <a href="#scripts">五、刷材料功能详解</a>
+  <a href="#daily" class="sub">日常（含 9 项功能）</a>
+  <a href="#star" class="sub">星魂</a>
+  <a href="#tm" class="sub">天命兽</a>
+  <a href="#lotus" class="sub">轮回莲台</a>
+  <a href="#campaign" class="sub">城池</a>
+  <a href="#capture" class="sub">魂器捕捉</a>
+  </div>
+
+  <div class="grp"><a href="#combat">六、战斗核心与规避</a>
+  <a href="#farmfight" class="sub">6.1 FarmFight</a>
+  <a href="#soulcombat" class="sub">6.2 统一攻击引擎</a>
+  <a href="#dodge" class="sub">6.3 Boss / 陷阱规避</a>
+  </div>
+
+  <div class="grp"><a href="#assist">七、辅助功能</a>
+  <a href="#jchain" class="sub">7.1 普工连击</a>
+  <a href="#attackrate" class="sub">7.2 攻击频率</a>
+  <a href="#fps" class="sub">7.3 帧率</a>
+  <a href="#collect" class="sub">7.4 采集上报</a>
+  <a href="#ai" class="sub">7.5 AI 托管战斗</a>
+  <a href="#answerer" class="sub">7.6 煮酒 / 躲猫猫答题</a>
+  <a href="#pkai" class="sub">7.7 校场 PK 与 AI</a>
+  <a href="#guide" class="sub">7.8 引导遮罩 / 协议抓包</a>
+  </div>
+
+  <div class="grp"><a href="#log">八、日志与排查</a>
+  <a href="#faq">九、常见问题</a>
+  <a href="#unknown">十、待确认 / 不在本文档</a>
+  <a href="#changelog">附录 A · 相对旧版修订</a>
+  </div>
+</nav>
+
+<main>
+<header class="hero" id="top">
+  <h1>小熊酱登录器 · 功能介绍</h1>
+  <p>4399《神将世界》Windows 登录启动器（Electron 11 + 真实 Flash）＋ 游戏内 Hook 脚本框架 ＋ 底部功能菜单 ＋ 本地 AI 托管 / 答题</p>
+  <p class="muted">本文按「登录器 → Hook 框架 → 菜单 → 刷材料 → 战斗核心 → 辅助功能 → 日志排查 → FAQ」组织，
+  所有功能点均对应当前源码（<code>ElectronHost/src/</code>），并以 2026-11-30 的工作区为准。</p>
+</header>
+
+<div class="box warn" style="margin-top:0">
+<strong>入口：游戏窗口底部的 HTML 功能菜单（自 2026-11-22 起）。</strong>
+F1~F12 / Ctrl+F1 / F10 / Shift+F10 的<strong>功能键绑定已全部解绑</strong>——键盘只保留底层按键记录（供
+J 连段与采集示范使用）。下文提到的 F1~F11 仅作为历史编号与日志前缀的对应标识。<br>
+<div style="margin-top:8px">
+<span class="pill new">本版新增</span> 日常改成「副本多选 + 9 项日常功能 + 一键日常」面板 ·
+轮回莲台自动挑战 · 普工连击（J 连） · 攻击频率 · AI 托管战斗 · 煮酒答题 / 躲猫猫 AI ·
+校场 PK 的局数 / AI / 追踪配置 · 登录器设置页（主题、答题器、AI 模型） ·
+多开卡顿优化（上报域名直连、代理快速失败、日志批量写、抓包默认关、帧率默认 30）。
+</div>
+</div>
+
+<!-- ============================ 一、登录器 ============================ -->
+<section id="launcher">
+<h2>一、小熊酱登录器</h2>
+
+<p><strong>小熊酱登录器</strong>是一个仅支持 <strong>Windows</strong>（32 位 / ia32）的桌面启动器，
+用于登录并运行 4399《神将世界》。它不是浏览器插件，而是一个独立的 Electron 程序：
+内置 Chromium 87 内核和真实的 Adobe Flash PPAPI 插件，所以主流浏览器早已停止支持 Flash 也不影响它。</p>
+
+<div class="grid">
+  <div class="card"><h4>内核</h4><p>Electron 11.5.0 = Chromium 87.0.4280.141，最后一个原生支持 Flash 的 Chromium。</p></div>
+  <div class="card"><h4>Flash</h4><p>Adobe Flash Player 34.0.0.380（PPAPI / <code>pepflashplayer.dll</code>，ia32，签名有效），随安装包分发；可用 <code>MAIYATANG_FLASH_PATH</code> 覆盖。</p></div>
+  <div class="card"><h4>登录</h4><p>4399 ptlogin HTTP + AES 流程；遇到风控会弹验证码；登录后注入 Cookie 再进游戏。</p></div>
+  <div class="card"><h4>多开</h4><p>点左侧其它账号即可开新窗口；托盘右键可登录/隐藏/显示指定账号。</p></div>
+</div>
+
+<h3 id="env">1.1 环境要求</h3>
+<ul>
+  <li>Windows 10 及以上，x64 系统（登录器本身是 32 位）。</li>
+  <li>开发/打包：<strong>Node.js 16+</strong>（仓库以 Node 20 / npm 10 验证）。</li>
+  <li><code>.npmrc</code> 已固定 <code>arch=ia32</code>，<strong>不要删</strong>——必须与 Flash 插件同架构。</li>
+  <li>编译游戏内脚本（Hook）需要：Apache Flex SDK（<code>mxmlc</code>）、<code>playerglobal32_0.swc</code>、JRE8。
+      默认路径：<code>%USERPROFILE%\SDKs\flex416</code>、<code>%USERPROFILE%\SDKs\playerglobal32_0.swc</code>、<code>D:\path\jre8</code>
+      （可用 <code>src/hook/build.ps1</code> 的参数覆盖）。</li>
+  <li>AI 托管战斗（可选）需要 Python：<code>maiyatang-ai/server.py</code>（不在本工作区，缺失时自动跳过，不影响其它功能）。</li>
+</ul>
+
+<h3 id="layout">1.2 目录结构</h3>
+<table>
+<tr><th>路径</th><th>说明</th></tr>
+<tr><td><code>ElectronHost/</code></td><td><strong>主实现</strong>：Electron 11 + PPAPI Flash；游戏窗口、本地代理、Hook 注入都在这里。</td></tr>
+<tr><td><code>ElectronHost/src/main.js</code></td><td>主进程入口：应用生命周期、窗口管理、全部 IPC 接口、冒烟/调试入口。</td></tr>
+<tr><td><code>ElectronHost/src/game-window.js</code></td><td>游戏窗口（内容区 1000×560 + 底部菜单 144px = 高 704）、多开级联、代理旁路、preload 注入。</td></tr>
+<tr><td><code>ElectronHost/src/swf-proxy.js</code></td><td>把游戏页代理到本地（动态端口，仅 <code>127.0.0.1</code>）：改写 game.html 注入 <code>hook.swf</code>，并提供 <code>hook-log</code> / <code>pathfind.json</code> / <code>pk-ai</code> / <code>launcher</code> 等同源接口。</td></tr>
+<tr><td><code>ElectronHost/src/game-preload.js</code></td><td>底部功能菜单的 HTML/JS（三个一级页 + 子页），以及 SWF ↔ 主进程的桥接。</td></tr>
+<tr><td><code>ElectronHost/src/game-menu.js</code></td><td>菜单命令白名单与 IPC 转发。</td></tr>
+<tr><td><code>ElectronHost/src/game-session-bridge.js</code></td><td>本机 Agent 接口：会话状态、模型代理、知识库 resolve/learn、PK 决策。</td></tr>
+<tr><td><code>ElectronHost/src/local-knowledge.js</code></td><td>本地向量库（哈希 n-gram，维度 384），存题目/躲猫猫/PK 经验。</td></tr>
+<tr><td><code>ElectronHost/src/settings-store.js</code></td><td>设置与模型配置；API Key 用 safeStorage / Windows DPAPI 加密。</td></tr>
+<tr><td><code>ElectronHost/src/local-learning.js</code></td><td>可选：拉起 Python 学习服务（<code>127.0.0.1:8766/health</code>，TCP 8767）。</td></tr>
+<tr><td><code>ElectronHost/src/resource-manager.js</code></td><td>SWF 资源清单（<code>flashsource/swf-manifest.json</code>）：每周四首次启动自动校验刷新。</td></tr>
+<tr><td><code>ElectronHost/src/hook/</code></td><td><strong>游戏内脚本源码（ActionScript 3）</strong>，见第二章。</td></tr>
+<tr><td><code>ElectronHost/renderer/login/</code></td><td>登录窗 UI（账号列表、设置弹窗、验证码弹窗）。</td></tr>
+<tr><td><code>ElectronHost/tools/</code></td><td>单元/E2E 测试与诊断脚本（见 1.6）。</td></tr>
+<tr><td><code>ElectronHost/flashsource/</code></td><td>静态 SWF 资源种子与清单。</td></tr>
+<tr><td><code>launcher.ps1</code></td><td>启动入口：优先打包版，其次开发树。</td></tr>
+<tr><td><code>build.ps1</code> / <code>build.bat</code></td><td>打包入口（前置检查 + 产物校验，转发到 <code>ElectronHost/build.ps1</code>）。</td></tr>
+<tr><td><code>F3刷图方法与复用说明.md</code></td><td>F3 刷图方法论与复用说明（开发参考）。</td></tr>
+<tr><td><code>MacHost/</code></td><td>遗留的 macOS 宿主（Swift + WKWebView + Ruffle），<strong>本分支不维护</strong>；现行主线只维护 Windows。</td></tr>
+</table>
+
+<h3 id="login">1.3 登录 / 多开 / 托盘</h3>
+<ul>
+  <li><strong>登录窗</strong>：左侧「已保存账号」（点击即登录、▲▼ 排序、✎ 编辑、删除需二次确认），右侧手动输入账号密码登录。
+      右上角有「设置」「最小化托盘」两个按钮。</li>
+  <li><strong>验证码</strong>：4399 风控要求时弹出验证码框（图片取自 <code>captcha.do</code>，保留会话 Cookie），
+      手动输入后带 <code>sessionId</code>+<code>inputCaptcha</code> 重试，支持「换一张」。</li>
+  <li><strong>多开</strong>：多个游戏窗口可同时打开，每个窗口独立账号 Cookie（Electron <code>persist:</code> 分区）；窗口右下角逐个级联，标题为
+      <code>小熊酱 [备注]</code>（未保存备注显示「暂未保存」）。</li>
+  <li><strong>托盘</strong>：缩到托盘后，右键托盘图标：未开的账号 → 登录；已开的账号 → 切换该游戏窗口的隐藏/显示
+      （菜单项右侧标注「点击隐藏 / 点击显示」）；左键单击托盘图标 = 显示登录窗口。</li>
+  <li><strong>退出</strong>：忽略游戏页的 <code>onbeforeunload</code> 阻止关闭；退出只由「登录窗关闭且无游戏窗」或显式退出决定。</li>
+</ul>
+
+<h3 id="settings">1.4 设置与 AI 模型（登录窗右上角「设置」）</h3>
+<table>
+<tr><th>页签</th><th>内容</th></tr>
+<tr><td><strong>基础设置</strong></td><td>背景配色：<strong>当前配色</strong>（深色·金色点缀）/ <strong>小清新</strong>（薄荷绿·暖白）。</td></tr>
+<tr><td><strong>答题器设置</strong></td><td>「启用 AI 辅助答题」开关（默认开）；向量库位置（默认程序目录 <code>data/vector-db</code>，可浏览选择/清除）。
+  检索顺序：先查本地向量库，未命中再问当前启用模型；模型不可用时不随机作答，跳过该题。</td></tr>
+<tr><td><strong>AI 模型</strong></td><td>预设：<strong>日日新 SenseNova / OpenAI / DeepSeek / 自定义兼容接口</strong>（OpenAI Chat Completions 格式）。
+  可保存多个模型，单选「设为启用模型」。调用 AI 时题目/战况文本会发给所选服务商；<strong>登录密码与 Cookie 不会发送</strong>。</td></tr>
+</table>
+<p class="muted">API Key 不回传到渲染进程：Windows 上用 <code>safeStorage</code> 或 DPAPI（当前用户）加密后写成 <code>safe:</code>/<code>dpapi:</code> 前缀的密文。</p>
+
+<h3 id="storage">1.5 数据存放位置</h3>
+<table>
+<tr><th>文件 / 目录</th><th>说明</th></tr>
+<tr><td><code>%APPDATA%\小熊酱登录器\accounts.json</code></td><td>账号列表（<strong>明文</strong>）。登录窗的增删改、排序都读写这里。旧名称「麦芽糖登录器」目录下的文件会自动迁移。</td></tr>
+<tr><td><code>%APPDATA%\小熊酱登录器\settings.json</code></td><td>主题、答题器开关、向量库路径、模型配置（API Key 加密）。文件权限 0600。</td></tr>
+<tr><td><code>%APPDATA%\小熊酱登录器\</code> 同目录</td><td>各账号 Cookie / 缓存等 Electron 数据。</td></tr>
+<tr><td><code>&lt;向量库目录&gt;\maiyatang-knowledge.json</code></td><td>本地知识库（题目答案、躲猫猫提示、PK 方案与经验），最多 12000 条 / 24 MB。</td></tr>
+<tr><td><code>%TEMP%\maiyatang_ai_daily.log</code></td><td>答题/PK 主控板诊断日志（只记 ID、来源、选项序号、错误摘要，不记题目正文与 API Key）。</td></tr>
+<tr><td><code>%TEMP%\sjsj_win_&lt;uid&gt;_&lt;n&gt;.log</code></td><td>游戏窗探针日志（另有 <code>sjsj_win_console_*</code> 控制台日志）。</td></tr>
+<tr><td><code>ElectronHost\src\hook\dist\hook-log-&lt;端口&gt;.txt</code></td><td>Hook 脚本日志（打包版不可写时回退 <code>%TEMP%\maiyatang-hook-log-&lt;端口&gt;.txt</code>）。</td></tr>
+</table>
+
+<h3 id="build">1.6 构建 / 运行 / 测试</h3>
+<pre># —— 开发运行 ——
+cd ElectronHost
+npm install            # .npmrc 固定 arch=ia32，勿删
+npm start              # 开发树直接运行
+.\start-dev.ps1        # Windows 便捷启动（powershell -File）
+
+# —— 打包 ——
+.\build.ps1                    # 仓库根目录，产物 -&gt; ElectronHost\build\
+.\build.ps1 -SkipHook          # 跳过 Hook 编译，复用已有 hook.swf
+.\build.bat                    # 双击版，日志留在窗口
+cd ElectronHost; .\build.ps1   # 等价于 npm run dist</pre>
+<p>产物：<code>ElectronHost\build\小熊酱登录器-win32-ia32\小熊酱登录器.exe</code> 与
+<code>ElectronHost\build\小熊酱登录器-Chromium87-Windows.zip</code>。</p>
+
+<h4>测试与诊断</h4>
+<table>
+<tr><th>命令</th><th>作用</th></tr>
+<tr><td><code>node tools/test-hook.js</code></td><td>代理改写集成测试：game.html 改写（gzip/条件头/非 game.html 不动）、<code>/hook.swf</code> 路由、<code>MYT_HOOK=0</code> 关闭。</td></tr>
+<tr><td><code>node tools/test-settings.js</code> / <code>test-knowledge.js</code></td><td>设置与模型代理、本地向量检索与学习。</td></tr>
+<tr><td><code>electron tools/test-menu-bar.js</code></td><td>底部菜单 E2E（不登录）：布局、页签、基础页勾选、魂器捕捉下拉与 IPC、SWF 状态回传。</td></tr>
+<tr><td><code>electron tools/test-daily-automation.js</code></td><td>日常多选控件、底部动作、游戏→主控板会话连接。</td></tr>
+<tr><td><code>test-pk-ai.js</code> / <code>test-quiz-ai.js</code> / <code>test-daily-automation.js</code></td><td>PK 决策 / 答题 AI / 日常自动化相关链路。</td></tr>
+<tr><td><code>test-frame-rate.js</code> / <code>test-swf-cache.js</code> / <code>test-guanyu-daily.js</code></td><td>帧率判定逻辑、SWF 缓存头、关羽日常战斗夹具。</td></tr>
+<tr><td><code>node tools/verify-hook-link.js</code></td><td>校验代理返回的 hook.swf 与 <code>dist/hook.swf</code> 字节一致。</td></tr>
+<tr><td><code>node tools/diag-menu.js</code> / <code>diag-tm.js</code></td><td>菜单 / 天命兽诊断。</td></tr>
+<tr><td><code>npm run smoke</code> / <code>npm run login-smoke</code></td><td>冒烟：加载游戏页 32 秒截图；真实账号端到端登录进服并截图（用账号列表第一个账号）。</td></tr>
+</table>
+<p class="muted">另有两份手动入口：<code>test-farm.js</code>（登录→选服→进游戏→开脚本→轮询 hook 日志）和
+<code>test-lddebug.js</code>。菜单 E2E 报告的兜底输出在 <code>%TEMP%\opencode\menu-test-report.txt</code>。</p>
+
+<h3 id="impl">1.7 实现要点（排错时最有用）</h3>
+<table>
+<tr><th>模块</th><th>要点</th></tr>
+<tr><td>游戏加载</td><td><code>game.html</code> 包在 <code>data:</code> 全屏 iframe 中（SWF 要求 <code>self != top</code>）；探针由 <code>game-preload.js</code> 注入各 frame（<code>nodeIntegrationInSubFrames</code>）。</td></tr>
+<tr><td>本地代理</td><td>动态端口、只监听 <code>127.0.0.1</code>。并发闸门 8 槽；对 <code>ESTALL</code> 等致命错误快速失败、只重试 1 次；
+  <code>link.wanwan4399.com</code>、<code>pv.sohu.com</code>、<code>log.catearsgame.com</code> 等统计/风控域名<b>直连不走代理</b>。
+  hook-log 采用 50ms 批量异步写，多开不再阻塞主进程。</td></tr>
+<tr><td>窗口尺寸</td><td>内容区固定 <code>1000 × (560 + 144)</code>；<code>resizable:false</code>，并补偿 Electron 11 在 Windows 上约 20px 的外框误差。</td></tr>
+<tr><td>后台运行</td><td><code>backgroundThrottling:false</code>：窗口被遮挡时计时器与帧循环照常运行（挂机必需）。</td></tr>
+<tr><td>菜单命令通道</td><td>按钮点击 → <code>game-menu-command</code> IPC（白名单校验）→ 主进程广播到本窗口所有 frame → 游戏 frame 调 SWF 的
+  <code>ExternalInterface</code> 导出函数（<code>mytCommand</code> / <code>mytDailyStart</code> / <code>mytTMStart</code> 等）。状态由 SWF 的
+  <code>mytState()</code> 每 800ms 回推，按钮据此显示「停止 X / 启动 X」与实时进度。</td></tr>
+<tr><td>HUD</td><td>2026-11-22 起<b>不再在游戏画面上绘制任何状态条/浮层</b>，运行状态全部由底部菜单呈现。</td></tr>
+</table>
+</section>
+
+<!-- ============================ 二、Hook ============================ -->
+<section id="hook">
+<h2>二、游戏内 Hook 脚本框架</h2>
+
+<p>登录器加载游戏页时会把 <code>ElectronHost/src/hook/dist/hook.swf</code> 注入进去。这个 SWF 会：</p>
+<ol>
+  <li>自己下载原始 <code>Loading_*.swf</code>，解析字节后挂到同一个 <code>ApplicationDomain</code>——脚本因此能直接拿到游戏内部类；</li>
+  <li>用 <code>ExternalInterface</code> 把 <code>mytCommand</code> / <code>mytState</code> / <code>mytDailyStart</code> / <code>mytTMStart</code> /
+      <code>mytCatchStart</code> 等导出给菜单调用（<b>功能键不再由键盘触发</b>）；</li>
+  <li>通过 <code>def("类全名")</code> 反射访问游戏内部模块（<code>data.GameData</code>、<code>control.KeyControl</code>、
+      <code>control.map.MapTransportControl</code> 等），实现读状态与按键；</li>
+  <li>把所有日志 POST 到 <code>/www_sjsj/myt/hook-log</code> 落盘（带秒级时间戳）。</li>
+</ol>
+
+<div class="box">
+<strong>注意：</strong>脚本是打进 <code>dist\hook.swf</code> 的，<strong>改完源码必须重新编译，再刷新游戏页面</strong>。
+代理每次请求都从磁盘读 SWF，但已加载的页面不会自己换 SWF。
+<strong>不要重启游戏进程去“让它生效”，刷新页面即可。</strong>（打包版内是打包时的旧 swf，调试可用 <code>MYT_HOOK_FILE</code> 指向新编译的文件。）
+</div>
+
+<h3 id="hook-how">2.1 怎么改代码并生效</h3>
+<pre>cd ElectronHost\src\hook
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1   # 生成 dist\hook.swf（自动写入编译时间）
+node ..\..\tools\verify-hook-link.js                               # 校验代理下发的 swf 字节一致
+node ..\..\tools\test-hook.js                                      # 代理/改写集成测试
+# 然后在登录器里刷新游戏页面（或重开一个游戏窗）</pre>
+<p class="muted">Linux/macOS 可用同目录的 <code>build.sh</code>。构建脚本会把编译时间替换进 <code>farm/HudPanel.as</code> 的 <code>BUILD_TIME</code>，帮助面板里能看到。</p>
+
+<h3 id="hook-files">2.2 源码文件结构</h3>
+<p><code>Hook.as</code> <strong>只负责按键记录、状态汇总和装配</strong>；其余功能都拆成独立脚本，用 <code>include</code> 在编译期内联进同一个
+<code>Hook</code> 类（成员互不重名即可互相调用）。</p>
+
+<table>
+<tr><th>文件</th><th>职责</th></tr>
+<tr><td><code>Hook.as</code></td><td>入口：构造、<code>ExternalInterface</code> 导出、<code>mytState()</code> 状态串、<code>runCommand()</code> 命令分发、<code>stopOtherScripts()</code>、全部 include。</td></tr>
+<tr><td><code>farm/Support.as</code></td><td>基础设施：<code>logLine/postLog/def/makeText</code>、帧率附加文本。</td></tr>
+<tr><td><code>farm/BootLoader.as</code></td><td>下载并加载游戏本体 Loading.swf。</td></tr>
+<tr><td><code>farm/HudPanel.as</code></td><td>帮助面板（可拖拽）、编译时间；统一状态条自 2026-11-22 起不再绘制。</td></tr>
+<tr><td><code>farm/ProtoBridge.as</code></td><td><code>hookProto()</code>：把回调包装进 <code>signal.NetData</code> 协议分发表。</td></tr>
+<tr><td><code>farm/AIBattle.as</code></td><td><strong>AI 托管战斗</strong>：100ms 节拍、AI/本地仲裁、只读战斗快照、本地 TCP 通道（7.5）。</td></tr>
+<tr><td><code>farm/ManualCapture.as</code></td><td><strong>采集上报</strong>：只读记录键盘/鼠标/战斗快照，本地可靠队列（7.4）。</td></tr>
+<tr><td><code>farm/DailyFarm.as</code></td><td><strong>日常</strong>编排：赠心 → 勾选的日常功能 → 勾选的副本队列。</td></tr>
+<tr><td><code>farm/DailyTasks.as</code></td><td><strong>8 项日常功能</strong>状态机（魂力品质…领日常奖）+ 煮酒/躲猫猫 AI 协作 + 单测入口。</td></tr>
+<tr><td><code>farm/FriendshipTree.as</code></td><td><strong>城池赠心</strong>独立阶段（按亲密度给好友挂心）。</td></tr>
+<tr><td><code>farm/TianMingFarm.as</code></td><td><strong>天命兽剧情（F2）/ 星魂（F4）</strong>共用状态机，含 GP 升级、活力果、评价抽牌。</td></tr>
+<tr><td><code>farm/CampaignFarm.as</code></td><td><strong>城池征战（F1）</strong>：找人、挑战、打本、结算、4 步维护。</td></tr>
+<tr><td><code>farm/LotusTower.as</code></td><td><strong>轮回莲台</strong>自动挑战（220 层上限、连续失败 10 次停止）。</td></tr>
+<tr><td><code>farm/DailySettlement.as</code></td><td>日常结算面板处理。</td></tr>
+<tr><td><code>farm/NetCapture.as</code></td><td>协议抓包（默认关闭，`mytNetcapToggle()` 开关）。</td></tr>
+<tr><td><code>farm/GuideOverlay.as</code></td><td>隐藏「点击这里 返回神将世界哦！！」引导遮罩（常驻，见 7.8）。</td></tr>
+<tr><td><code>FarmFight.as</code></td><td><strong>独立类</strong>：离线刷图战斗核心（第六章）。</td></tr>
+<tr><td><code>SoulCombatRegistry.as</code></td><td>战斗策略注册表：<code>supports()</code> 恒 true；<code>create()</code> 按武魂分流。</td></tr>
+<tr><td><code>GuanYuCombat.as</code></td><td><strong>统一攻击引擎</strong>（任意武魂共用）。</td></tr>
+<tr><td><code>SunCeCombat.as</code></td><td>神孙策（10217）变体：统一引擎 + 前 3 次 I 蓄力。</td></tr>
+<tr><td><code>GuanYuSkillRules.as</code></td><td>神关羽技能规则（死代码，测试夹具保留）。</td></tr>
+<tr><td><code>BossDodge.as</code></td><td><strong>Boss 攻击规避</strong>（启动即装，协议 36870/36866 预判地面危险区）。</td></tr>
+<tr><td><code>FlyingTrapDodge.as</code></td><td>整屏飞行陷阱逃逸（F1~F4 共用）。</td></tr>
+<tr><td><code>JChainBridge.as</code></td><td>战斗策略 ↔ J 连段的静态桥（虚拟按住）。</td></tr>
+<tr><td><code>../util/JChainFilter.as</code></td><td>J 高速连击辅助（默认关闭，菜单「普工连击」开启）。</td></tr>
+<tr><td><code>AttackRate.as</code></td><td>攻击频率调整（菜单「攻击频率」开启）。</td></tr>
+<tr><td><code>BattleTargets.as</code></td><td>目标枚举（敌营怪物 / 敌对玩家 / 中立可打烂障碍）与无目标诊断。</td></tr>
+<tr><td><code>DailyDungeonPlan.as</code></td><td>日常副本计划：固定/动态活动副本、次数上限、每天一次、UI 多选过滤。</td></tr>
+<tr><td><code>DailyCombatRules.as</code> / <code>DailyCombatControl.as</code></td><td>技能长按/瞬发时长与资源判定；旧 I 技能控制（现状展示与脱困兜底）。</td></tr>
+<tr><td><code>DungeonScan.as</code> / <code>DungeonScanCache.as</code></td><td>副本列表扫描与缓存。</td></tr>
+<tr><td><code>StarSoulDungeon.as</code></td><td>星魂副本定位（只认 <code>PASS_ID = 160121</code>，不回退到其它副本）。</td></tr>
+<tr><td><code>FrameRateControl.as</code></td><td>帧率切换与实测采样（默认 30）。</td></tr>
+<tr><td><code>LocalBattleLink.as</code></td><td>本地 TCP 客户端（<code>127.0.0.1:8767</code>，4 字节长度 + UTF-8 XML，支持拆包/粘包/超时）。</td></tr>
+<tr><td><code>HeartProtocolObserver.as</code></td><td>心跳/协议观测，<code>format()</code> 输出「分项={…}」。</td></tr>
+<tr><td><code>mythkF5.as</code></td><td><strong>魂器捕捉</strong>（独立类）。</td></tr>
+<tr><td><code>mythkF9.as</code></td><td><strong>校场 PK</strong> 一键挂机（独立类，含 AI 决策）。</td></tr>
+<tr><td><code>SecretShopExploit.as</code></td><td>神秘商人刷新/购买验证模块。<b>当前未被 Hook 引用（死代码）</b>，见第十章。</td></tr>
+<tr><td><code>build.ps1</code> / <code>build.sh</code></td><td>构建脚本；<code>dist\hook.swf</code> 为编译产物。</td></tr>
+</table>
+</section>
+
+<!-- ============================ 三、菜单总览 ============================ -->
+<section id="menu">
+<h2>三、功能菜单总览</h2>
+<p>菜单固定在游戏窗口底部（高 144px），分三个一级页签：<strong>基础 / 刷材料 / PK / 其他</strong>（共四个入口，其中「刷材料」「PK」带子页签）。
+每条命令都会经过 <code>game-menu.js</code> 的白名单校验，再转给 SWF。除「帮助 / 采集 / AI 托管 / 普工连击 / 帧率 / 轮回莲台」外，
+其余命令都要求<strong>已进入游戏</strong>（角色血量 &gt; 0），否则菜单条上方提示「请先进入游戏，再点此功能」。</p>
+
+<table>
+<tr><th>一级页</th><th>子页 / 控件</th><th>说明</th></tr>
+<tr><td rowspan="1" id="menu-basic"><strong>基础</strong></td>
+    <td>左：出战武魂属性 · 主控板状态 · 当前副本ID<br>右：☑ 普工连击 · ☑ 帧率60</td>
+    <td>属性含等级 + 气血/内力/攻击/防御/暴击/闪避/坚韧/命中（同源实时刷新）；两个勾选<b>勾上即开启、取消即关闭</b>。</td></tr>
+<tr><td rowspan="6" id="menu-farm"><strong>刷材料</strong></td>
+    <td>日常</td><td>副本分组多选 + 9 项功能勾选 + 「一键日常」按钮（详见第五章）。</td></tr>
+<tr><td>星魂</td><td>吃活力果 / 刷副本次数（0=无限）+ 7 种星魂石实时数量。</td></tr>
+<tr><td>天命兽</td><td>吃活力果 / 武魂升级 / 指定副本 / 次数（0=无限）+ 运行日志。</td></tr>
+<tr><td>轮回莲台</td><td>单个「开始 / 关闭」+ 运行日志（层数、连续失败）。</td></tr>
+<tr><td>城池</td><td>「城池征战」启动/停止按钮。</td></tr>
+<tr><td>魂器捕捉</td><td>「指定武魂」下拉（必选）+ 开始 + 已捕获次数。</td></tr>
+<tr><td id="menu-pk"><strong>PK</strong></td>
+    <td>校场PK</td><td>PK 局数 · ☐ 启用AI决策 · ☑ 追踪敌人 · 「开始PK」+ 日志（局数、模式、AI 决策摘要）。</td></tr>
+<tr><td id="menu-other"><strong>其他</strong></td>
+    <td>煮酒答题 · 躲猫猫</td><td>两个独立单测按钮（不启动赠心/副本队列），下方状态行显示答题进度、正确数、躲猫猫阶段与主控板状态。</td></tr>
+</table>
+
+<div class="grid">
+  <div class="card"><h4>按钮文案联动</h4><p>SWF 的 <code>mytState()</code> 每 800ms 回推，运行时按钮变成「停止日常 / 关闭 / 停止PK」，勾选框也随实际状态回填（例如帧率 ≥ 60 时「帧率60」自动勾上）。</p></div>
+  <div class="card"><h4>互斥规则</h4><p>同一时间只跑一个刷材料脚本：启动新脚本会先 <code>stopOtherScripts()</code> 停掉其它脚本；自动脚本运行时采集会自动暂停。</p></div>
+  <div class="card"><h4>AI 托管不互斥</h4><p>「AI 托管」只切换“战斗由谁指挥”，<b>不会停任何脚本</b>，可随时切换。</p></div>
+</div>
+</section>
+
+<!-- ============================ 四、键盘 ============================ -->
+<section id="keys">
+<h2>四、键盘与按键说明</h2>
+<p>自 2026-11-22 起，<strong>所有功能热键已解绑</strong>。键盘事件仍被 Hook 记录，但只服务于两件事：J 连段识别“玩家按住 J”、采集记录示范的按键边沿。</p>
+<table>
+<tr><th>按键</th><th>当前行为</th></tr>
+<tr><td><span class="kbd">J</span></td><td>普攻。菜单开启「普工连击」后，按住 J 走高速连击节奏；刷材料脚本运行期间由战斗策略虚拟按住（技能空档期追打）。</td></tr>
+<tr><td><span class="kbd">I</span></td><td>主技能键（<code>gAttack_2Code</code>）。战斗核心在 CD 好且有目标时按它。</td></tr>
+<tr><td><span class="kbd">L</span></td><td>副技能键（<code>gAttack_4Code</code>）。选中真 Boss 且 I 不可用时补放；轮回莲台里与 I 轮换。</td></tr>
+<tr><td><span class="kbd">F</span> / <span class="kbd">空格</span></td><td>轮回莲台内的两个塔内临时高伤技能（服务器 1333 推送，CD 由游戏管理）。</td></tr>
+<tr><td>方向键</td><td>移动。所有自动走位最终都通过 <code>MapGridControl.checkCanMove</code> 校验后再按键。</td></tr>
+</table>
+<div class="box warn">
+<strong>已解绑（仅作历史编号对照）：</strong> F1 城池、F2 天命兽、F3 日常、F4 星魂、F5 魂器捕捉、F6 校场 PK、F9 采集、F10 帧率、F11 AI 托管、F12 帮助、Ctrl+F1 J 连、Ctrl+F7 过关斩将探查。
+日志前缀仍沿用这些编号（如 <code>[F3战斗]</code>、<code>[F5魂器]</code>、<code>[F6校场]</code>），方便对照历史日志。
+</div>
+</section>
+
+<!-- ============================ 五、刷材料 ============================ -->
+<section id="scripts">
+<h2>五、刷材料功能详解</h2>
+
+<!-- 日常 -->
+<h3 id="daily"><span class="tag key">日常</span> 一键日常（刷材料 → 日常）<span class="pill new">本版重做</span></h3>
+<p class="muted">源码：<code>farm/DailyFarm.as</code>（编排）、<code>farm/DailyTasks.as</code>（9 项功能）、<code>farm/FriendshipTree.as</code>（赠心）、<code>DailyDungeonPlan.as</code>（副本计划）</p>
+
+<h4>面板结构</h4>
+<ul>
+  <li><strong>左栏「副本」</strong>：平铺 4 个分组主勾选，点分组右侧「更多▾」弹出浮层（弹在菜单条上方，不占面板高度），里面是组内每个副本的细勾选。
+      组主勾选 = 组内全选；细项部分选中时主勾选显示<b>半选</b>。浮层顶部有「一键全选 / 取消副本」。</li>
+  <li><strong>右栏「功能」</strong>：平铺前 5 项（城池赠心 / 魂力品质 / 技能灵炼 / 煮酒答题 / 研习心法），其余 4 项在「更多▾」浮层。</li>
+  <li><strong>底栏</strong>：左侧实时运行日志（未运行 / 运行中 · 阶段），右侧「一键日常」按钮（运行中变为「停止日常」）。</li>
+  <li>所有项<strong>默认全勾</strong>；取消勾选的项目不执行。<b>全不选 ≠ 全做</b>——全不选就是什么都不做。</li>
+</ul>
+
+<table>
+<tr><th>副本分组</th><th>组内副本</th></tr>
+<tr><td>神君营副本</td><td>122902 动动停 · 217942 极速大作战 · 217922 勇斗树妖</td></tr>
+<tr><td>日常副本</td><td>700003 兵贵神速 · 710003 秣马厉兵 · 730002 剑冢 · 181082 灵武秘境 · 280032 堕落树妖（简单）</td></tr>
+<tr><td>天命兽3副本</td><td>290092 天命神鹿 · 290042 天命鲮龙 · 290142 天命巨蟒</td></tr>
+<tr><td>活动副本</td><td>活动渠道动态发现的副本（token <code>activity</code>，经 <code>DailyDungeonPlan.userIncludeActivity</code> 放行）</td></tr>
+</table>
+
+<h4>9 项日常功能</h4>
+<table>
+<tr><th>顺序</th><th>功能</th><th>做法与跳过条件</th></tr>
+<tr><td>—</td><td><strong>城池赠心</strong></td><td>查询账号爱心状态 → 按亲密度降序访问好友城池 → 给今天的第一个未挂心好友挂心。城池未收复会自动重试；停止时会关闭本脚本打开的城池加载界面。</td></tr>
+<tr><td>1</td><td>魂力品质</td><td>消耗「品质灵丹」(<code>12251</code>) 提升 1 次<b>备战席</b>武魂品质。无材料 / 无可用备战武魂 → 跳过。</td></tr>
+<tr><td>2</td><td>技能灵炼</td><td>协议 <code>1614 requestLottery</code> 灵炼 1 次（要求武魂 <code>soulBallLv ≥ 60</code>）。</td></tr>
+<tr><td>3</td><td>煮酒答题</td><td>开启答题 → 逐题作答（先查本地向量库，未命中问模型）→ 用服务端回包的正确选项<b>写回本地库</b>，最多 15 题。</td></tr>
+<tr><td>4</td><td>研习心法</td><td>调用心法研习协议完成当日研习。</td></tr>
+<tr><td>5</td><td>卧龙塔</td><td>仅 GP（vip=1/3）且历史最高层 ≥ 10 时调 <code>requestClearGp([1])</code> 扫荡第 1 重楼（1–10 层）；否则跳过。</td></tr>
+<tr><td>6</td><td>过关斩将</td><td>真实进本，复用 <code>FarmFight</code> 战斗核心推进。</td></tr>
+<tr><td>7</td><td>躲猫猫（含猎魂）</td><td>本地检索提示 → 未命中问模型 → 读服务端状态确认完成；完成后保存提示词/类型/目标 ID/答案记录。</td></tr>
+<tr><td>8</td><td>领日常奖</td><td>领取已完成的日常奖励。</td></tr>
+</table>
+<p><b>跳过规则：</b>每项先按 <code>MedalModel.AchieveSortList</code> 判断（<code>fin==0</code> 视为已达成）→ 已完成直接跳过；每项有独立超时 + 全程看门狗，失败只记录原因并跳到下一项，不会卡死整轮。</p>
+
+<h4>执行顺序</h4>
+<pre>点「一键日常」
+  └─ 赠心（勾选时）
+       └─ 勾选的 9 项功能（按序号 1→8，未勾的该状态直接跳过）
+            └─ 勾选的固定 / 活动副本队列（顺序刷本，非轮转）</pre>
+<ul>
+  <li><strong>副本循环</strong>：查实际次数 → 检查开放时间/等级/GP/活力/进入条件 → 进本 → 战斗 → 结算 → 退出 → 再查次数，本副本额度用尽才换下一本，队列走完即结束。</li>
+  <li><strong>次数口径</strong>：读 <code>g_passKeyBox</code> / <code>g_limitGroupBox</code> / <code>g_comPassList</code>，结合 VIP、GP 加成与假日加成；带上限的副本用<b>本副本自己</b>的消耗量算剩余，避免组内兄弟本先消耗把自己挤成 0。</li>
+  <li><strong>每天一次</strong>：<code>700003</code> 记在 <code>DailyDungeonPlan.doneToday</code>（进战斗那一刻才记，进本超时未战则释放），跨脚本重启保留，只有刷新页面/重启程序才清空。</li>
+  <li><strong>排队在最后</strong>：<code>290042 / 290094 / 290142</code> 永远排在所有固定本与动态活动之后。</li>
+  <li><strong>战斗</strong>：交给 <code>FarmFight</code>（默认）或 AI 托管（7.5）；过关斩将与躲猫猫的战斗同样复用同一套核心。</li>
+  <li><strong>脱困</strong>：位置卡住超过 1.5 秒按攻击键脱困（2 秒内不重复）。</li>
+  <li><strong>黑名单</strong>：<code>DailyDungeonPlan.BLOCKED_PASSES</code> 已清空；某个本跑不通就把它填回去。</li>
+</ul>
+<p><strong>日志前缀</strong>：<code>[F3启动] [F3流程] [F3副本阶段] [F3副本次数] [F3副本计划] [F3共享组诊断] [F3结束]</code>、
+<code>[日常任务] [日常测试]</code>、<code>[友谊树*]</code>、<code>[F3战斗] [F3传送门] [F3副本心跳]</code>、<code>[一键日常]</code>。</p>
+
+<!-- 星魂 -->
+<h3 id="star"><span class="tag key">星魂</span> 刷星魂石</h3>
+<p class="muted">源码：<code>farm/TianMingFarm.as</code>（<code>_starOn</code> 分支）+ <code>StarSoulDungeon.as</code></p>
+<ul>
+  <li>只刷<b>一个指定副本</b>：<code>StarSoulDungeon.PASS_ID = 160121</code>（远航系「争夺元神（下）」），不按名称匹配、不回退到其它副本。</li>
+  <li>面板选项：<b>吃活力果</b>（默认勾）、<b>刷副本次数</b>（0 = 无限持续循环）。</li>
+  <li>面板下方实时显示 <b>7 种星魂碎片</b> 数量（地/水/火/风/暗/电/冰），取值为 <code>g_orbmentList[颜色×1000]</code>，与「神将星魂」面板顶部一致；读不到时附诊断码 <code>cls:null / inst:null / noMethod / err:…</code>。</li>
+  <li>连续两次进本失败 → 自动停止；退出超时 → 停止并提示手动退出。</li>
+  <li>战斗交给 <code>FarmFight</code> 或 AI 托管，与天命兽共用全部结算/弹窗处理。</li>
+</ul>
+<p><strong>日志前缀</strong>：<code>[星魂石]</code>。</p>
+
+<!-- 天命兽 -->
+<h3 id="tm"><span class="tag key">天命兽</span> 天命兽剧情副本</h3>
+<p class="muted">源码：<code>farm/TianMingFarm.as</code>（<code>toggleTM</code>）</p>
+<p>节拍 500ms。状态机：</p>
+<pre>TM_OFF → TM_PREP → TM_MAP → TM_SELECT → TM_ENTER → TM_LOADING → TM_FIGHT
+       → TM_EVALUATE（评价）→ TM_REWARD（抽牌）→ TM_EXIT → 回到 TM_SELECT
+       └ 另有 TM_GP（能量满升级武魂）、TM_RETRY、TM_CLOSE_POPUP</pre>
+<ul>
+  <li><strong>面板</strong>：吃活力果 / 武魂升级 / 指定副本（下拉，来自 SWF 推送的 28 个心魔剧情副本）/ 次数（0=无限）。「双武魂刷」暂不可用（禁用态）。</li>
+  <li><strong>准备</strong>：体力低于 <code>TM_VIT_MIN=10</code> 先吃活力果；能量满时走 GP 升级（喂满级后封印并从背包装备新武魂）。</li>
+  <li><strong>选本</strong>：从 <code>adventureList</code> 发现剧情副本，默认每个本刷满 <code>TM_CLEARS_PER_DUNGEON=10</code> 次再换下一个。</li>
+  <li><strong>战斗</strong>：<code>tmSkillTick()</code> 每 500ms 调 <code>FarmFight</code>（或 AI 托管）；服务端 28724 传送门与 793 切图单独处理。</li>
+  <li><strong>结算</strong>：评价面板快进、抽牌选卡、<code>leaveInstance</code> 退出；死亡自动点击复活。</li>
+  <li><strong>弹窗</strong>：持续关闭断线重连 BasicPrompt、武魂解放等。</li>
+</ul>
+<p><strong>日志前缀</strong>：<code>[天命兽]</code>、<code>[F2战斗]</code>。</p>
+
+<!-- 轮回莲台 -->
+<h3 id="lotus"><span class="tag key">轮回莲台</span> 自动爬塔<span class="pill new">本版新增</span></h3>
+<p class="muted">源码：<code>farm/LotusTower.as</code></p>
+<div class="box ok">
+<strong>原则：只走游戏公开接口</strong>——用 <code>ThousandTowerControl.openThousandTower / requestEnterLayer / isCurrLayer</code> 挑战，
+换魂走 <code>ChangeSoulControl.tryChangeSoul</code>，<b>不修改伤害、怪物 AI 或生存校验</b>。
+</div>
+<ul>
+  <li><strong>上限</strong>：目标第 <code>220</code> 层；<b>连续失败 10 次</b>自动停止。</li>
+  <li><strong>楼层表</strong>：只认 <code>propTowerScenes</code> 的 ID，不靠 601xx 顺序号猜（避免把旧试炼塔/爬塔当成莲台）。</li>
+  <li><strong>进层</strong>：等服务器 30611/30612 把 <code>currLayer</code> 抬到新层后再进；面板用「开始挑战」（isCurrLayer=0），不用「挑战上一层」。</li>
+  <li><strong>阵容校验</strong>：进本前按面板同款规则（国籍/武器数量上限）预检，减少连续被拒。</li>
+  <li><strong>换魂</strong>：每层进本时游戏会把出战重置到槽 1，脚本从槽 1 开始 I→L 轮换 4 个备战武魂；连续失败则不换魂、用当前武魂继续打。</li>
+  <li><strong>技能</strong>：每武魂按 I → L；塔内临时技能（F / 空格，CD=0 才按）夹在中间释放。</li>
+  <li><strong>躲避优先级</strong>：Boss 地面危险区 > Boss 主动靠近时的远离 > 出手。</li>
+  <li><strong>离层</strong>：Boss 死后不会自动进下一层；确认房间清空后等约 3 秒走正常离本接口，未清空但无传送门时 25 秒兜底离本；死亡等游戏正常倒计时。</li>
+  <li><strong>面板日志</strong>：状态 + <code>第 N/220 层</code> + <code>连续失败 x/10</code>。</li>
+</ul>
+<p><strong>日志前缀</strong>：<code>[轮回莲台]</code>。</p>
+
+<!-- 城池 -->
+<h3 id="campaign"><span class="tag key">城池</span> 城池征战</h3>
+<p class="muted">源码：<code>farm/CampaignFarm.as</code></p>
+<p>节拍 500ms，单副本 <code>117501</code>。状态机：</p>
+<pre>ZC_OFF → ZC_PREP → ZC_REPAIR → ZC_SEARCH → ZC_CHALLENGE → ZC_FIGHT
+       → ZC_COOLDOWN → ZC_RETRY → ZC_MAINTAIN → 回到 SEARCH</pre>
+<ul>
+  <li><strong>准备</strong>：拉城池全量数据（协议 30466），挂 30509 匹配回包、30501 城池回包、30481 修墙捐赠、30469 升级、30525 军营捐献等协议钩子。</li>
+  <li><strong>修墙</strong>：城墙耐久低于 <code>ZC_WALL_FIX_AT=100</code> 且石料够就自动捐赠维修。</li>
+  <li><strong>搜索/挑战</strong>：打开征战界面 → 发起挑战 → 进本；匹配 5 秒无回包会兜底点「继续寻找」。</li>
+  <li><strong>战斗</strong>：<code>zcCastSkills()</code> 每 500ms 喂 <code>FarmFight</code>（或 AI 托管）。</li>
+  <li><strong>结算</strong>：自动确认「获得战斗奖励」面板；找不到按钮时用 <code>windowClose + leaveInstance</code> 兜底。</li>
+  <li><strong>维护（4 步，仅仓库满时）</strong>：① 升级建筑（主城满 25 级自动跳过，仓库 <code>ZC_BUILDING_MAX=25</code>）→ ② 神军营捐献 →
+      ③ 修墙 → ④ 兜底升产粮坊/采石场；捐献后至少保留 <code>200</code> 肉块。若升级与捐献都无法腾出空间 → 停止并提示手动处理。</li>
+  <li><strong>其他</strong>：含异兽营孵蛋检查、神军营日常等周期性动作。</li>
+</ul>
+<p><strong>日志前缀</strong>：<code>[F1城池]</code>、<code>[F1战斗]</code>。</p>
+
+<!-- 魂器捕捉 -->
+<h3 id="capture"><span class="tag key">魂器捕捉</span> 魂器捕捉</h3>
+<p class="muted">源码：<code>mythkF5.as</code>（独立类）</p>
+<pre>ST_SYNC(1128 同步灵力) → ST_OPEN(打开捕捉面板) → ST_SELECT(选魂并进入)
+→ ST_WAITMAP(等 1131 回包开图) → ST_PLAY(地图内自动抓取) → ST_EVAL(结算确认) → 循环</pre>
+<ul>
+  <li><b>不再自动选魂</b>：子页下拉框列出全部「魂器裂魂」武魂，必须先选；未选时点「开始」提示「请先选择要捕捉的武魂」。</li>
+  <li><b>武魂列表来源（逐级兜底）</b>：① <code>GodCatchControl.getList()</code> → ② <code>propCatchGod</code> 配置 → ③ 已打开面板的显示列表 → ④ 协议 <b>1129 拦截</b>（主动发 1128 触发回包）。
+      下拉为空时日志行尾部附诊断：<code>[ctrl:null / cfg:noCfg / n=0 … calls=调用次数 req=请求次数]</code>。</li>
+  <li>灵力为 0 会先核查再停；灵力用尽自动停止。</li>
+  <li>再次点击「关闭」停止；切换到别的脚本会自动停掉它。</li>
+</ul>
+<p><strong>日志前缀</strong>：<code>[F5魂器]</code>（带秒级时间戳，含 ♥ 心跳：状态/灵力/地图/面板/累计/捕获）。</p>
+</section>
+
+<!-- ============================ 六、战斗核心 ============================ -->
+<section id="combat">
+<h2>六、战斗核心与规避</h2>
+
+<h3 id="farmfight">6.1 统一离线战斗核心 FarmFight</h3>
+<p class="muted">源码：<code>FarmFight.as</code>（独立类，城池 / 天命兽 / 星魂 / 日常 / 过关斩将 / 躲猫猫 共用）</p>
+<p>三路互相独立的<strong>异步感知</strong> + 一个<strong>单一优先级仲裁器</strong>：</p>
+<table>
+<tr><th>感知</th><th>节拍</th><th>内容</th></tr>
+<tr><td>怪物位置</td><td>80ms</td><td>阵营表枚举敌对怪物/玩家 + 中立可打烂障碍；算最近目标、视野内数量、是否受威胁</td></tr>
+<tr><td>技能 CD</td><td>40ms</td><td>I 技能是否冷却好、资源够不够、是否正在持续施放、何时该松手</td></tr>
+<tr><td>传送门</td><td>200ms</td><td>读 <code>MapTransportControl</code> 坐标，过滤隐藏门</td></tr>
+</table>
+<p><strong>每一拍只挑一个动作</strong>，优先级固定：</p>
+<pre>释放技能  &gt;  传送门  &gt;  攻击怪物  &gt;  躲避攻击  &gt;  跟踪怪物</pre>
+<table>
+<tr><th>动作</th><th>触发条件</th><th>行为</th></tr>
+<tr><td>释放技能</td><td>I 技能 CD 好且资源够</td><td>先贴到射程内再按 I：<code>DailyCombatRules.holdTime()</code> 返回 <code>-1</code> → 长按到引擎自动松手（上限 4s）；<code>&gt;250ms</code> → 按给定时长；否则 <b>130ms 瞬发</b>。两次按 I 最小间隔 350ms。</td></tr>
+<tr><td>传送门</td><td>服务端推的门（可打断蓄力）或场上没怪</td><td>直接走门过图。</td></tr>
+<tr><td>攻击怪物</td><td>目标还没进射程</td><td>朝目标移动，靠近后转「释放技能」。</td></tr>
+<tr><td>躲避攻击</td><td>技能 CD 中 / 被弹道瞄准</td><td>保持约 <b>1/3 屏</b>（<code>stageWidth/3</code>，夹在 130~470px）距离带上下摆动，优先横向闪避敌方弹道。</td></tr>
+<tr><td>找安全位</td><td>视野内怪物 ≥ 4 或受威胁</td><td>8 个方向里挑敌人势能最低且<b>可走</b>的点（<code>MapGridControl</code> 校验），450ms 内不中途改向。</td></tr>
+<tr><td>跟踪怪物</td><td>目标超过约 0.6 屏</td><td>朝目标长距离移动。</td></tr>
+</table>
+<ul>
+  <li><strong>键位只有一个输出口</strong> <code>move()</code>，先用 <code>checkCanMove</code> 校验；走不动就松手，把挡路障碍当目标打掉。</li>
+  <li><strong>看门狗</strong>：核心自驱 50ms，靠各脚本每 ≤500ms <code>kick()</code> 续命；<b>1.2 秒没人续命自动松开所有按键</b>——所以面板/结算期绝不会乱按键。</li>
+  <li><strong>CD 期间默认不打 J 普攻</strong>（<code>useJDuringCD = false</code>）。需要更快的击杀时改 <code>true</code>（近距离补 J）。</li>
+  <li>目标包含不同阵营的可打烂障碍物，挡路就打。</li>
+  <li>日志：动作切换或每 5 秒一条 <code>[刷图核心]</code>；每次按 I 也打（技能 id、长按/瞬发、第几次）。</li>
+</ul>
+
+<h3 id="soulcombat">6.2 统一攻击引擎（SoulCombatRegistry / GuanYuCombat / SunCeCombat）</h3>
+<p>所有武魂的刷图战斗都由统一引擎驱动，神孙策只多一个特性：</p>
+<pre>held状态机(蓄力/吞键验证) → Boss地面危险区逃逸 → 整屏陷阱逃逸 → I就绪(有屏内目标) →
+Boss补L(保护窗门控) → 传送门(serverPortal匹配||无目标，立即走) → 无目标等待 → J阶段(hold+approach/goTo)</pre>
+<table>
+<tr><th>机制</th><th>说明</th></tr>
+<tr><td>I 就绪即按</td><td>CD=0、蓝够且有屏内目标立即按 I；<b>空房不甩 I</b>（进图直接走门/等待）。</td></tr>
+<tr><td>I 空档期高频 J</td><td>追着锁定/最近目标连击（约 60–140ms/刀），无距离门槛；被障碍物挡住时优先锁挡路者。</td></tr>
+<tr><td>Boss 优先</td><td>视野内有 <code>MonBossType=1</code> 的真 Boss 时，I 与 J 都围着最近的 Boss 打。</td></tr>
+<tr><td>Boss 补放 L</td><td>选中真 Boss 且 I 不可用时按 L（所有武魂）。<b>U 不出现</b>。</td></tr>
+<tr><td>出手保护窗</td><td>技能出手后 <code>900ms</code> 内不按 J/其它技能键，避免顶掉技能动作与 CD。</td></tr>
+<tr><td>追打距离门槛</td><td><b>目标在 J 攻击半径外 → 松开 J 专心赶路</b>（否则高频 J 让 <code>curSkillID</code> 常非 0，移动键被游戏吞掉 → 原地打普攻）；进半径内才开 J。半径读技能 <code>rangeR/rangeX</code>，读不到兜底 2000。</td></tr>
+<tr><td>神孙策（10217）</td><td>前 3 次 I 按住 3 秒蓄力，之后瞬发；被游戏吞键（80ms 后 <code>coolTime</code> 仍为 0）立即松开重按，蓄力计数回退。I 走自然 CD。</td></tr>
+<tr><td>J 连段随脚本</td><td>启动时若未开普工连击则自动开，停止时只关<b>我们开的</b>那一次；采集 / PK / 莲台 / AI 托管期间自动暂停。</td></tr>
+<tr><td>后台照常</td><td>窗口失焦后虚拟按住仍放行（游戏按键闸门不查 <code>isStageActivate</code>）；物理按住会被清理，避免无限连发。</td></tr>
+</table>
+<p class="muted">诊断：<code>[目标诊断]</code>（无目标时每 3 秒一条，带拒绝原因计数与全局怪物表快照）、<code>[走路诊断]</code>（卡住换轴时打印位置/按键/通行性）。</p>
+
+<h3 id="dodge">6.3 Boss 攻击规避与陷阱逃逸</h3>
+<h4>Boss 攻击规避（<code>BossDodge.as</code>，启动即装）</h4>
+<ul>
+  <li><b>为什么可行</b>：伤害由服务器结算，但<b>玩家位置是客户端上报的</b>——提前走出命中框能真免伤。</li>
+  <li><b>信号</b>：服务器 Boss 出手预告（协议 36870 <code>monsterAttackPrepare</code> / 36866 <code>monsterAttackPlayer</code>），
+      在 <code>SkillActOtherRoleControl</code> 两处实例方法上打补丁记录。</li>
+  <li><b>危险区</b>：与游戏命中判定同源（<code>hitTestMethod</code> 1=矩形 / 2=圆形），加 34px 边距；纯弹道（无地面框）不记。</li>
+  <li><b>窗口</b>：<code>prepareTime + hitDelay + 300ms 前导 + 250ms 尾随</code>；沿最近无墙边逃出命中框（超出 64px）；2000ms 逃不出 → 记放弃名单 + 3 秒冷却。</li>
+  <li><b>只躲真 Boss</b>（<code>bossType==1</code>）；普通怪、精英、场景物件、异房间不记。</li>
+  <li><b>天花板（诚实）</b>：瞬发贴身技能（<code>prepareTime=0</code> 且无地面框）没有可用窗口；纯弹道 Boss 技能交给下面的陷阱逃逸。</li>
+  <li>进程级信号层只装一次；每份战斗策略各有一个实例逃逸层，互不影响。</li>
+</ul>
+<h4>整屏飞行陷阱逃逸（<code>FlyingTrapDodge.as</code>）</h4>
+<ul>
+  <li>只躲<b>同时</b>满足两条的敌方击倒弹（<code>hurtAction ∈ {8,9,12}</code>）：① 在飞（<code>speedX/speedY ≠ 0</code>）；② 判定带跨度 ≥ 0.8 屏宽(768px)/屏高(432px)。</li>
+  <li>原地落点、静态陷阱、小弹一律不躲。1500ms 逃不出 → 本图放弃 + 3 秒冷却。</li>
+</ul>
+<p>优先级：<b>Boss 逃逸 &gt; 陷阱逃逸 &gt; I 就绪 &gt; Boss 补 L &gt; 传送门 &gt; J 追打</b>。状态串：<code>规避Boss攻击</code>、<code>躲避陷阱/飞行道具</code>。</p>
+</section>
+
+<!-- ============================ 七、辅助 ============================ -->
+<section id="assist">
+<h2>七、辅助功能</h2>
+
+<h3 id="jchain">7.1 普工连击（J 连段）</h3>
+<p class="muted">源码：<code>src/util/JChainFilter.as</code> + <code>JChainBridge.as</code>；入口：基础页「普工连击」勾选</p>
+<ul>
+  <li><b>默认关闭</b>。勾选后：按住 J 高速连击（约 7~13 刀/秒），可清 CD、跳前摇、首帧结算伤害、取消攻击位移（远程/突进技除外，防人物消失）。</li>
+  <li>重击段换轻击动作但保留伤害（覆盖第 4/5/6 下带控制的普攻）；切武魂自动重置参照。</li>
+  <li><b>与刷材料联动</b>：脚本运行期间由战斗策略经 <code>JChainBridge</code> <b>虚拟按住</b>，在技能空档期追打 J；采集 / PK / 莲台 / AI 托管时暂停。关闭脚本时恢复你原本的手感。</li>
+</ul>
+
+<h3 id="attackrate">7.2 攻击频率调整</h3>
+<p class="muted">源码：<code>AttackRate.as</code>；入口：菜单命令 <code>attackrate</code></p>
+<ul>
+  <li><b>默认关闭</b>。开启后对 I 键绑定的施放类技能：<b>冷却清零/缩放</b>（<code>cooldownScale=0</code> → 最高频），并把
+      <code>hitDelay / prepareTime / releaseTime</code> 压到 0，让每次施放<b>首帧立即结算伤害</b>（不压时序时下一次施放会 <code>killSkillAct</code> 顶掉上一次，看着没变化）。</li>
+  <li>关闭时<b>恢复开启前保存的原值</b>，不留永久副作用；每 2 秒打印一次技能 id/名字与冷却变化，便于确认是哪个技能。</li>
+  <li>可调参数：<code>cooldownScale</code>（0=清 CD，0.5=减半，1=不缩放）、<code>hitDelayMs</code>、<code>targetSkillId</code>（0=自动取 I 键绑定的全部技能）。</li>
+</ul>
+<div class="box warn">这是对客户端技能 CD 字段的修改（客户端节拍可改，服务器结算不变）。需要保守时改回菜单关闭即可。</div>
+
+<h3 id="fps">7.3 帧率</h3>
+<ul>
+  <li>进游戏时自动设 <b>30 FPS</b>（多开优化，原来是 60）；基础页「帧率60」勾选或菜单命令 <code>fps</code> 在 <b>30 → 60 → 120 → 180</b> 之间循环。</li>
+  <li>测量的是 ENTER_FRAME 帧循环次数（不是画面呈现），并检测单帧停顿 ≥300ms 时打印日志（附当时 stage 最上层是谁），方便排查卡顿是游戏弹框还是我们的浮层。</li>
+  <li><b>不再绘制 FPS 浮层</b>（2026-11-22 起删除所有游戏画面上的遮盖层）；状态条也不画。</li>
+</ul>
+
+<h3 id="collect">7.4 采集上报（训练 AI 的数据来源）</h3>
+<p class="muted">源码：<code>farm/ManualCapture.as</code>；入口：菜单命令 <code>collect</code></p>
+<ul>
+  <li><b>只读观察</b>：只监听真实舞台键盘/鼠标事件，绝不调用任何作战、移动、奖励处理函数。</li>
+  <li>进入战斗后 250ms 采样：玩家状态 + 怪物/障碍 + 技能 CD + 碰撞网格 + 弹道（与 AI 托管收到的是同一份快照格式）。</li>
+  <li>记录按键 <code>down/up</code> 边沿（长按重复不算新动作）、鼠标点击的 UI 路径；主城任务上下文只读留档。</li>
+  <li>本地可靠队列：上传失败按相同 session+seq 重试（服务端去重）；本地知识库未确认保存时会持续重试。</li>
+  <li>任何自动脚本运行时会<b>自动暂停采集</b>，停了再自动恢复。</li>
+  <li>日志前缀：<code>[F9采集]</code> / <code>[后台学习]</code>。</li>
+</ul>
+
+<h3 id="ai"><span class="tag ai">AI</span> 7.5 AI 托管战斗</h3>
+<p class="muted">源码：<code>farm/AIBattle.as</code> + <code>LocalBattleLink.as</code>；入口：菜单命令 <code>ai</code></p>
+<p><b>它是所有刷材料脚本战斗模式的总开关：</b></p>
+<table>
+<tr><th>状态</th><th>战斗由谁指挥</th><th>行为</th></tr>
+<tr><td><b>关闭（默认）</b></td><td>本地离线核心 <code>FarmFight</code></td><td>CD 好 → 贴近目标按 I；CD 中 → 保持约 1/3 屏走位；被围 → 找安全位；没怪有门 → 过图。</td></tr>
+<tr><td><b>开启</b></td><td>本地 Python 模型（TCP <code>127.0.0.1:8767</code>）</td><td>每 100ms 发一次只读战斗快照（玩家、怪物/障碍、技能 CD、41×41 碰撞网格、附近弹道），模型回
+  <code>&lt;action dx dy slot hold lease/&gt;</code>，脚本按租约按下/松开移动与技能键。</td></tr>
+</table>
+<div class="box ok">
+<b>连接成功才开启：</b>点「AI 托管」后先检查 8767 端口（最长约 3.5 秒），检查期间继续离线战斗；
+连接失败或运行中断开时<b>自动关闭</b>并提示，需要再次手动开启。
+</div>
+<ul>
+  <li><code>aiOwnsCombat()</code> = 开了 AI <b>且</b> 有脚本在战斗阶段 <b>且</b> TCP 已连 <b>且</b> 有怪可打 <b>且</b> 不是“必须马上走门”。</li>
+  <li>接管时 <code>aiStandby()</code> 松开本地所有方向键与 I/J 键，避免两套逻辑抢按键。</li>
+  <li>每次开新脚本/新副本换一个<b>场次号</b>，回包里的场次/纪元/地图/武魂对不上直接丢弃；650ms 租约到期自动松手。</li>
+  <li>只剩传送门时由本地逻辑过图，不改变开关。</li>
+  <li>AI 服务由登录器可选拉起：<code>local-learning.js</code> 先探 <code>http://127.0.0.1:8766/health</code>，已在跑就复用；
+      否则执行 <code>maiyatang-ai/server.py</code>（可用 <code>MAIYATANG_AI_HOME</code> / <code>MAIYATANG_PYTHON</code> 指定）。<b>本工作区没有该 Python 目录</b>，缺失时只记日志、不影响其它功能。</li>
+</ul>
+<p><strong>相关日志</strong>：<code>[AI托管]</code>（开关/端口）、<code>[本地AI]</code>（场次、接管、每条动作）、<code>[刷图核心] 本地离线让位 → AI托管战斗</code>。</p>
+
+<h3 id="answerer">7.6 煮酒答题 / 躲猫猫（本地知识库 + AI）</h3>
+<p class="muted">源码：<code>farm/DailyTasks.as</code>（3=煮酒、7=躲猫猫）、<code>game-session-bridge.js</code>、<code>local-knowledge.js</code></p>
+<pre>游戏内 Hook 出题/提示
+  └─ ExternalInterface → game-preload 的 mytDailyAgentRequest
+       └─ IPC 直达主进程（HTTP 代理兜底）→ game-session-bridge.dispatchKnowledge
+            ├─ 查本地向量库（quiz 阈值 0.90；hide 0.78）
+            └─ 未命中 → 调当前启用模型（兼容 OpenAI Chat Completions）
+                 └─ 结果回传 SWF（mytDailyAgentResult），菜单「其他」页显示状态</pre>
+<ul>
+  <li><b>学习</b>：煮酒提交后读服务端回包里的正确选项，连同题目与选项写入本地库；躲猫猫在服务端确认完成后保存提示词、类型、目标 ID 与答案。</li>
+  <li><b>超时兜底</b>：答题每题约 30 秒，主控板 6 秒未返回即回传失败（按设置决定跳过或本地兜底）。</li>
+  <li><b>并发</b>：同时最多 3 个模型调用，超了返回「AI 请求繁忙」。</li>
+  <li><b>单测入口</b>：「其他」页的「煮酒答题」（完整 15 题，题间等 3 秒）与「躲猫猫」按钮，不启动赠心或副本队列。</li>
+  <li><b>隐私</b>：只发题目/选项/战况文本给所选模型服务商；登录密码与 Cookie 不发送；日志只记 ID 与摘要。</li>
+</ul>
+
+<h3 id="pkai">7.7 校场 PK 与 AI 决策</h3>
+<p class="muted">源码：<code>mythkF9.as</code>（独立类）；面板：PK → 校场PK</p>
+<table>
+<tr><th>配置</th><th>说明</th></tr>
+<tr><td>PK 局数</td><td>1~999，默认 1；面板显示 <code>局数 n/max</code>。</td></tr>
+<tr><td>启用 AI 决策</td><td>勾选后按局势异步向主控板请求：先 <code>plan</code>（技能优先级方案，本地缓存命中则直接用），再在战斗中以
+  <code>act</code> 逐步请求动作。<b>安全执行仍在本地</b>：AI 只给建议，落地按键要过本地规则。取消勾选则用离线规则。</td></tr>
+<tr><td>追踪敌人</td><td>关闭后只在射程内出手，不主动追人（面板显示「追踪关闭」）。</td></tr>
+</table>
+<ul>
+  <li>流程：进 1V1 初级频道（房间类型 <code>PK_ROOM_TYPE=2</code>）→ 建房/匹配 → 等待开始 → 战斗 → 结算 → 离开 → 下一场；每步都有超时兜底。</li>
+  <li>离线战斗：找最近敌人 → 进射程 → 调朝向 → KJ 远距普攻 → 技能轮转 → J 普攻连段；已阵亡时等待结算。</li>
+  <li>离场：<code>CompeteModule.requestLeave()</code>(28711) 失败退回 <code>RoomControl.requestLeaveRoom()</code>(28684)，最多重试 6 次。</li>
+  <li>空闲保护：20 秒没目标、45 秒死亡会主动离开回大厅；持续失败则停止。窗口失焦会自动停止。</li>
+  <li>AI 模式下每局结束把战况摘要（round/ai/track/胜负）作为经验写回本地库。</li>
+  <li>日志前缀：<code>[F6校场]</code>；面板显示 <code>AI:决策摘要</code> 或 <code>AI未就绪：原因</code>。</li>
+</ul>
+
+<h3 id="guide">7.8 引导遮罩与协议抓包</h3>
+<ul>
+  <li><b>引导遮罩</b>（<code>farm/GuideOverlay.as</code>）：常驻，每 700ms 扫描一遍，隐藏文字为「返回神将世界」的 TextField 所处的最近小容器。
+      <b>限制</b>：选服/主城那块黄色提示是<b>画死在 MovieClip 里的矢量文字</b>，不是 TextField，扫描命中不到——源码层没有可用开关。</li>
+  <li><b>协议抓包</b>（<code>farm/NetCapture.as</code>）：通过包装 <code>NetData.g_msgDic</code> 的回包回调，dump 真实服务器回包（hex），用于离线重建/对拍。
+      <b>默认关闭</b>（多开卡顿优化），需要时用 JS 调 <code>mytNetcapToggle()</code> 开启/关闭。</li>
+</ul>
+</section>
+
+<!-- ============================ 八、日志 ============================ -->
+<section id="log">
+<h2>八、日志与排查</h2>
+
+<h3>8.1 日志文件在哪</h3>
+<table>
+<tr><th>文件</th><th>内容</th></tr>
+<tr><td><code>ElectronHost\src\hook\dist\hook-log-&lt;端口&gt;.txt</code></td><td>Hook 脚本日志。每次游戏会话一个文件（代理端口不同）；<code>###CLEAR###</code> 表示新会话；每行前有秒级时间戳。
+打包版不可写时落到 <code>%TEMP%\maiyatang-hook-log-&lt;端口&gt;.txt</code>。</td></tr>
+<tr><td><code>%TEMP%\sjsj_win_&lt;uid&gt;_&lt;n&gt;.log</code></td><td>游戏窗探针（<code>probe[top]</code> / <code>probe[game]</code> / <code>probe[live]</code>，<code>alive:true</code> 表示 ExternalInterface 正常）、菜单命令与诊断。</td></tr>
+<tr><td><code>%TEMP%\sjsj_win_console_*.log</code></td><td>页面控制台（限速 60 行/秒，超出统计丢弃数）。</td></tr>
+<tr><td><code>%TEMP%\maiyatang_ai_daily.log</code></td><td>答题/PK 主控板：请求、本地命中/未命中、模型耗时与结果、写库确认、客户端状态事件。</td></tr>
+<tr><td><code>%TEMP%\maiyatang_local_learning.log</code></td><td>Python 学习服务的输出（启动/异常）。</td></tr>
+</table>
+<p class="muted">日志只写本地文件，不在页面上弹窗，也不上报给游戏服务器（hook-log 走本机代理的同源地址）。</p>
+
+<h3>8.2 按前缀过滤</h3>
+<table>
+<tr><th>前缀</th><th>来源</th></tr>
+<tr><td><code>[功能菜单]</code> / <code>[菜单]</code></td><td>菜单命令被按下、要求先进入游戏、ExternalInterface 注册结果</td></tr>
+<tr><td><code>[F3启动] [F3流程] [F3副本阶段] [F3副本次数] [F3副本计划] [F3共享组诊断] [F3战斗] [F3传送门] [F3异常]</code></td><td>日常编排与副本流程</td></tr>
+<tr><td><code>[日常任务]</code> / <code>[日常测试]</code></td><td>8 项日常功能与单测</td></tr>
+<tr><td><code>[一键日常]</code></td><td>本次勾选的副本与功能</td></tr>
+<tr><td><code>[友谊树*]</code></td><td>城池赠心（启动/请求/监听/拜访/成功/失败/退出）</td></tr>
+<tr><td><code>[天命兽]</code> / <code>[F2战斗]</code> / <code>[星魂石]</code></td><td>天命兽 / 星魂</td></tr>
+<tr><td><code>[F1城池]</code> / <code>[F1战斗]</code></td><td>城池征战</td></tr>
+<tr><td><code>[轮回莲台]</code></td><td>莲台挑战</td></tr>
+<tr><td><code>[F5魂器]</code></td><td>魂器捕捉（含 ♥ 心跳）</td></tr>
+<tr><td><code>[F6校场]</code></td><td>校场 PK</td></tr>
+<tr><td><code>[刷图核心]</code></td><td>FarmFight 动作切换、按 I、让位、异常</td></tr>
+<tr><td><code>[目标诊断]</code> / <code>[走路诊断]</code></td><td>无目标 / 走不动的详细诊断</td></tr>
+<tr><td><code>[Boss规避]</code> / <code>[陷阱逃逸]</code></td><td>规避模块</td></tr>
+<tr><td><code>[J连段]</code> / <code>[攻击频率]</code> / <code>[帧率]</code></td><td>普工连击 / 攻频 / 帧率</td></tr>
+<tr><td><code>[AI托管]</code> / <code>[本地AI]</code></td><td>AI 开关、接管/让位、TCP 状态、模型动作</td></tr>
+<tr><td><code>[F9采集]</code> / <code>[后台学习]</code></td><td>采集上报</td></tr>
+<tr><td><code>[引导遮罩]</code> / <code>[抓包]</code></td><td>遮罩隐藏 / 抓包开关</td></tr>
+</table>
+
+<h3>8.3 常用排查命令（PowerShell）</h3>
+<pre># 看最新日志（控制台用 UTF-8）
+[Console]::OutputEncoding=[Text.Encoding]::UTF8
+$p = Get-ChildItem ElectronHost\src\hook\dist\hook-log-*.txt | Sort-Object LastWriteTime | Select-Object -Last 1
+[IO.File]::ReadAllLines($p.FullName,[Text.Encoding]::UTF8) | Select-String 'AI托管|刷图核心|F3副本阶段'
+
+# 只看 AI 是否接管成功
+Select-String -Path $p.FullName -Pattern '\[本地AI\]'
+
+# 重新编译脚本
+cd ElectronHost\src\hook; powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
+
+# 代理/改写集成测试
+cd ..\..\..\ElectronHost; node tools\test-hook.js</pre>
+</section>
+
+<!-- ============================ 九、FAQ ============================ -->
+<section id="faq">
+<h2>九、常见问题</h2>
+
+<h4>1. 改了脚本代码，游戏里没变化？</h4>
+<p>先 <code>build.ps1</code> 重新生成 <code>dist\hook.swf</code>，再<b>刷新游戏页面</b>。代理每次请求都从磁盘读 SWF，但已加载的页面不会自己换 SWF。
+<b>不要重启游戏进程。</b>打包版要替换 <code>app.asar</code> 里的 swf 或重新打包；调试可用 <code>MYT_HOOK_FILE</code>。</p>
+
+<h4>2. 点菜单按钮提示「请先进入游戏」？</h4>
+<p>启动类命令要求角色已进服（<code>GameData.me.maxHP &gt; 0</code>）。帮助 / 采集 / AI 托管 / 普工连击 / 帧率 / 轮回莲台不受此限制。</p>
+
+<h4>3. 为什么按 F1~F12 没反应了？</h4>
+<p>2026-11-22 起功能热键全部解绑，统一在游戏窗口底部菜单操作。键盘只保留 J/I/L 等游戏按键本身。</p>
+
+<h4>4. 一键日常「全不选」是不是等于全部？</h4>
+<p>不是。所有项默认全勾；<b>不勾的就不执行</b>，副本和功能全不勾 = 什么都不做。</p>
+
+<h4>5. AI 托管点了没反应 / 提示端口不可用？</h4>
+<p>说明 <code>127.0.0.1:8767</code> 连不上，AI 已自动关闭，战斗回落到本地离线核心。要恢复：确认登录器日志里有
+<code>[后台学习] 本地采集/训练服务已启动，TCP 8767</code>，或手动运行 <code>maiyatang-ai</code>，然后再次点「AI 托管」。</p>
+
+<h4>6. 煮酒/躲猫猫不答题？</h4>
+<p>检查「设置 → 答题器设置」是否开启 AI 辅助；本地库没命中且没配启用模型时会跳过该题；看
+<code>%TEMP%\maiyatang_ai_daily.log</code> 与菜单「其他」页的状态行（主控板已连接/未连接、本地命中/AI 返回/超时）。</p>
+
+<h4>7. 卡在某个面板 / 结算不动？</h4>
+<p>看 hook-log 最后的状态行：<code>[F3副本阶段]</code> / <code>[天命兽]</code> / <code>[F1城池]</code> / <code>[轮回莲台]</code>。
+FarmFight 有 1.2 秒看门狗，面板期不会乱按键——真“不动”通常是流程在等回包。</p>
+
+<h4>8. 想让它打得更激进？</h4>
+<p>① 基础页开「攻击频率」（清 I CD、首帧结算）；② 开「普工连击」；③ 改 <code>FarmFight.useJDuringCD = true</code> 让 CD 期近距离补 J；
+④ 菜单 AI 托管（需要本地服务）。</p>
+
+<h4>9. 多开时很卡？</h4>
+<p>本版已做的优化：默认帧率 30；统计/风控域名直连不走代理；代理对致命错误快速失败、减少重试；hook-log 批量异步写；协议抓包默认关。
+另外每多开一个窗口都会多一份 Flash 渲染，窗口被遮挡时计时器仍全速运行（挂机需要）。</p>
+
+<h4>10. 魂器捕捉下拉是空的？</h4>
+<p>逐级兜底（<code>getList</code> → 配置 → 面板列表 → 1129 拦截）都拿不到时，日志行尾会带诊断码；
+确认已进入游戏并使「捕捉面板」数据同步（切换一次子页会重新请求）。</p>
+
+<h4>11. 哪些文件能删？</h4>
+<p>源码与构建脚本都要保留。<code>dist\hook-log-*.txt</code> 是历史日志，可删；<code>dist\pathfind.json</code>
+<b>被代理使用，不能删</b>；<code>dist\dungeon-list.txt</code> 是副本列表参考数据。</p>
+</section>
+
+<!-- ============================ 十、待确认 ============================ -->
+<section id="unknown">
+<h2>十、待确认 / 不在本文档</h2>
+<p>以下内容在源码里存在，但<b>当前没有接入任何菜单或 Hook 流程</b>，或本工作区缺少对应文件，因此不当作“现有功能”介绍：</p>
+<table>
+<tr><th>项</th><th>现状</th></tr>
+<tr><td><code>SecretShopExploit.as</code> + <code>TEST_SECRETSHOP.md</code></td><td>神秘商人刷新/购买连点的验证实验模块。<b>Hook.as 没有引用它</b>（无实例化、无 include），其说明文档里写的 <code>start-exploit.ps1</code> 也不在仓库中，因此实际不会运行。</td></tr>
+<tr><td>过关斩将探查</td><td>旧文档提到的 <code>farm/ConquerProbe.as</code>（Ctrl+F7 只读探查）已不存在；现在过关斩将是<b>日常功能第 6 项</b>，会真实进本并由 FarmFight 战斗。</td></tr>
+<tr><td>AI 托管 Python 服务</td><td><code>maiyatang-ai/</code> 不在本工作区。端口与协议（8767 TCP / 8766 health，<code>&lt;action/&gt;</code> 回包）以 Flash 侧与登录器侧源码为准；Python 侧的模型与训练细节无法核对。</td></tr>
+<tr><td><code>auto_test/</code></td><td>根 README 提到该目录，本工作区中不存在。</td></tr>
+<tr><td><code>MacHost/</code></td><td>遗留的 macOS 宿主，不在当前主线内。</td></tr>
+<tr><td>天命兽「双武魂刷」</td><td>面板上是禁用态，未实现。</td></tr>
+<tr><td>游戏画面浮层 / HUD</td><td>2026-11-22 起全部删除，帮助面板（可拖拽）是唯一仍在画面上显示的窗口。</td></tr>
+</table>
+</section>
+
+<!-- ============================ 附录 ============================ -->
+<section id="changelog">
+<h2>附录 A · 相对旧版文档的修订摘要</h2>
+<ul>
+  <li><b>入口全面改为底部 HTML 菜单</b>：去掉了全部 F 键说明表，改为「基础 / 刷材料 / PK / 其他」四页签 + 子页控件说明。</li>
+  <li><b>新增功能</b>：日常一键面板（副本分组多选 + 9 项功能）、轮回莲台、普工连击、攻击频率、AI 托管战斗、煮酒/躲猫猫 AI、校场 PK 配置（局数/AI/追踪）、登录器设置页与 AI 模型配置。</li>
+  <li><b>修正</b>：日常副本清单（280032/290092 等）、星魂只刷 <code>160121</code>、城池维护改为 4 步、帧率默认 30、AI 托管端口为 <code>8767</code>（原文档误写 8766 为战斗端口）、
+  Hook 源码文件表补齐（<code>DailyTasks</code>、<code>FriendshipTree</code>、<code>LotusTower</code>、<code>AttackRate</code>、<code>NetCapture</code>、<code>GuideOverlay</code>、<code>SunCeCombat</code> 等）。</li>
+  <li><b>删去</b>：已不存在的全屏状态条 HUD、FPS 浮层、「过关斩将探查」章节，以及旧版测试条数（代码以当前 <code>tools/</code> 为准）。</li>
+  <li><b>新增章节</b>：统一攻击引擎、规避规则明细、本地知识库答题链路、数据存放位置、待确认项。</li>
+</ul>
+</section>
+
+<footer>
+  小熊酱登录器 · 功能介绍 ｜ 依据：<code>README.md</code>、<code>ElectronHost/src/**</code>、<code>ElectronHost/src/hook/README.md</code>、<code>ElectronHost/README.md</code>
+</footer>
+</main>
+</div>
+</body>
+</html>
