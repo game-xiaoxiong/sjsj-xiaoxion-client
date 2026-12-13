@@ -27,7 +27,7 @@ async function main() {
   if (!runtime) throw new Error('登录器里没有启用的模型');
   console.log('模型：' + runtime.name + ' (' + runtime.provider + '/' + runtime.model + ')');
   const settings = Object.assign({}, store.getPublic(), {
-    answerer: { aiAssist: true, vectorStorePath: path.join(os.tmpdir(), 'opencode', 'pk-command-probe') }
+    vectorStorePath: path.join(os.tmpdir(), 'opencode', 'pk-command-probe')
   });
   const plan = pkBrain.normalizePlan({ style: 'counter', preferredRange: 160, notes: '关羽突进霸体，站在突进距离外等他出手',
     threats: [{ name: '千里单骑', reaction: 'dodge' }, { name: '威震华夏', reaction: 'dodge' }] }, null);

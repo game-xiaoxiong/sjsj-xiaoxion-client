@@ -28,10 +28,9 @@ app.whenReady().then(async function () {
     proxy.setSessionProviders(function () {
       return {
         theme: 'current',
-        answerer: { aiAssist: true, vectorStorePath: path.join(tempUserData, 'vector-db') },
-        agents: { pk: true, quiz: true, dungeon: true },
-        activeModelId: '',
-        models: []
+        vectorStorePath: path.join(tempUserData, 'vector-db'),
+        model: {},
+        agents: { pk: true, quiz: true, dungeon: true }
       };
     }, function () { return null; });
 

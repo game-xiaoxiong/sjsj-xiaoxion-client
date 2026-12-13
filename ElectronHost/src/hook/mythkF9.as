@@ -34,6 +34,7 @@ package
         private static const PK_ROOT:int = 1;   // 1V1频道
         private static const PK_SUB:int = 2;    // 第2项
         private static const PK_ROOM_TYPE:int = 2; // 副本编号2 = 初级频道
+        private static const FAIR_ROOM_TYPE:int = 54; // 公平约战邀请房间类型
         private static const MATCH_TIMEOUT:int = 90000;
         private static const CREATE_TIMEOUT:int = 30000;
         private var _stage:Stage;
@@ -87,6 +88,7 @@ package
         private var _maxMatches:int = 1;
         private var _aiMode:Boolean = false;
         private var _trackEnemy:Boolean = true;
+        private var _fairMode:Boolean = true; // 测试PK：公平约战模式
         private var _kjRange:Number = 120;
         private var _normalHitsBeforeSkill:int = 2;
         private var _pkSkillPriority:Array = [];
@@ -194,6 +196,56 @@ package
             // PK 不启用 J 连段；战斗执行器只使用本模块的 J / KJ / 技能输入。
             JChainBridge.clear();
             status("已开启，" + (_aiMode ? "AI决策+本地安全执行" : "离线规则")
+                + "，目标" + _maxMatches + "局，" + (_trackEnemy ? "追踪敌人" : "不主动追踪"));
+        }
+
+        // 测试PK（公平约战模式）：roomType=54，不走匹配，创建房间后等待对手加入，房主点准备→开始游戏
+        public function startTestConfigured(matches:int, useAI:Boolean, trackEnemy:Boolean, fairMode:Boolean):void
+        {
+            if (_on) { stop("已关闭"); return; }
+            _maxMatches = Math.max(1, Math.min(999, matches));
+            _aiMode = useAI;
+            _trackEnemy = trackEnemy;
+            _fairMode = fairMode; // 新增：是否使用公平约战模式
+            _on = true;
+            _inFight = false;
+            _me = _enemy = null;
+            _retry = {};
+            _skillCursor = 0;
+            _jCombo = 0;
+            _turnUntil = _nextAttackAt = 0;
+            _nextActionAt = _matchSince = _createAt = _closeEvaluateAt = _guideScanAt = 0;
+            _evalSince = 0;
+            _evalFound = false;
+            _leaveAt = _leaveRetryAt = _idleSince = 0;
+            _leaveTries = 0;
+            _matchCount = 0;
+            _aiRequestPending = false;
+            _aiRequestKind = "";
+            _aiRequestId = "";
+            _aiPlan = null;
+            _aiLastAction = null;
+            _aiLastActionUntil = 0;
+            _aiActionExecuted = false;
+            _aiProfile = null;
+            _aiProfileText = "";
+            _aiProfileKey = "";
+            _aiNextRequestAt = 0;
+            _aiActionHistory = [];
+            _aiLastObservation = null;
+            _aiExperienceSent = false;
+            _brainNextAt = _brainFailures = 0;
+            _brainMissing = false;
+            _brainIntent = "";
+            _deactivated = false;
+            _normalHitsBeforeSkill = 2;
+            _pkSkillPriority = [];
+            _lastDecision = _aiMode ? "准备AI计划" : "离线规则";
+            if (_tick < 0) _tick = setInterval(tick, TICK_MS);
+            hookEvaluateEvent();
+            JChainBridge.clear();
+            var modeStr:String = _fairMode ? "公平约战" : "校场匹配";
+            status("已开启(测试PK-" + modeStr + ")，" + (_aiMode ? "AI决策+本地安全执行" : "离线规则")
                 + "，目标" + _maxMatches + "局，" + (_trackEnemy ? "追踪敌人" : "不主动追踪"));
         }
 
@@ -379,6 +431,15 @@ package
             if (!_rc) return;
             var sd:* = _rc["stateData"];
             if (!sd) return;
+
+            // 公平约战模式：不走匹配，直接创建房间(类型54)，房主点准备→开始
+            if (_fairMode)
+            {
+                lobbyTickFair(now, sd);
+                return;
+            }
+
+            // 原有校场匹配逻辑
             if (Boolean(sd["isStartMatch"]))
             {
                 if (!_matchSince) _matchSince = now;
@@ -448,6 +509,114 @@ package
             }
             catch (error4:Error) { }
             status("创建初级频道房间(副本" + PK_ROOM_TYPE + ")");
+        }
+
+        // 公平约战大厅逻辑：roomType=54
+        private function lobbyTickFair(now:int, sd:*):void
+        {
+            // 已在匹配/战斗状态不处理
+            if (Boolean(sd["isStartMatch"])) return;
+
+            var roomType:int = int(sd["roomType"] || 0);
+            var inRoom:Boolean = Boolean(sd["isInRoom"]) || Boolean(sd["nowIsInRoom"]);
+            var isOwner:Boolean = Boolean(sd["isRoomOwner"]);
+
+            // 已在房间内
+            if (inRoom)
+            {
+                if (!Boolean(sd["isInRoom"]))
+                {
+                    if (!_createAt) _createAt = now;
+                    if (now - _createAt > CREATE_TIMEOUT)
+                    {
+                        try { sd["isInRoom"] = false; } catch (error2:Error) { }
+                        _createAt = 0;
+                        _nextActionAt = now + 5000;
+                        status("建房超时，重新尝试");
+                        return;
+                    }
+                    show("等待建房确认");
+                    return;
+                }
+
+                // 刚进入房间：强制刷新面板以更新文本（修复"决斗王PK"显示问题）
+                if (!_createAt)
+                {
+                    _createAt = now; // 复用_createAt标记已触发过刷新
+                    try { _rc["refresh"](); } catch (e:Error) { }
+                    status("已进入房间，刷新面板...");
+                }
+
+                // 房主（owner, state=2）：不需要点准备，直接等对手加入 → 点开始游戏
+                if (isOwner)
+                {
+                    var playerCount:int = int(sd["playerCount"] || 0);
+                    var myState:int = int(sd["state"] || 0); // 2=房主
+
+                    if (playerCount < 2)
+                    {
+                        show("等待对手加入(" + playerCount + "/2)… state=" + myState);
+                        return;
+                    }
+
+                    // 两人都在房间，直接开始游戏（房主直接调用 requestStartMatch）
+                    if (now >= _nextActionAt)
+                    {
+                        try { _rc["requestStartMatch"](); } catch (e:Error) { }
+                        _nextActionAt = now + 4000;
+                        status("对手已加入，房主开始游戏 state=" + myState);
+                    }
+                    return;
+                }
+                else
+                {
+                    // 非房主（客人）：进入房间后自动点准备，等待房主开始
+                    var guestReady:Boolean = Boolean(sd["isReady"]);
+                    var guestState:int = int(sd["state"] || 0); // 0=未准备, 1=已准备
+                    if (!guestReady)
+                    {
+                        if (now >= _nextActionAt)
+                        {
+                            try { _rc["requestChangeReadyState"](1); } catch (e:Error) { }
+                            _nextActionAt = now + 2000;
+                            status("客人点准备 state=" + guestState + "->1");
+                        }
+                        return;
+                    }
+                    // 已准备，等待房主开始
+                    show("已准备 state=" + guestState + "，等待房主开始游戏…");
+                    return;
+                }
+            }
+
+            // 不在房间：创建公平约战房间(类型54)
+            if (now < _nextActionAt) { show("准备创建公平约战房间"); return; }
+
+            // 检查公平约战灵魂资格
+            try
+            {
+                var frc:* = def("newFunc.fairRace.FairRaceControl");
+                if (frc)
+                {
+                    var frcInst:* = frc["getInstance"]();
+                    if (frcInst && !Boolean(frcInst["checkFairSoul"]()))
+                    {
+                        status("公平约战：当前武魂不符合条件");
+                        _nextActionAt = now + 10000;
+                        return;
+                    }
+                }
+            }
+            catch (e:Error) { }
+
+            _nextActionAt = now + 6000;
+            try
+            {
+                // 直接创建房间类型54，不需要打开房间列表面板
+                _rc["requestCreatRoom"](FAIR_ROOM_TYPE, String(_gd["me"]["name"]) + "的公平约战房", "");
+            }
+            catch (error4:Error) { }
+            status("创建公平约战房间(类型" + FAIR_ROOM_TYPE + ")");
         }
 
         private function canEnterChannel():Boolean

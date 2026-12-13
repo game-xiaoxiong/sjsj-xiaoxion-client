@@ -316,13 +316,24 @@ package
             if (now - _startClickAt <= 700) return;
             _startClickAt = now;
 
-            var btn:DisplayObject = findByName(panel, "fla_btnStart");
-            if (btn) clickButton(btn);
-
-            if (visibleNamed(panel, "fla_mcStartGame"))
+            // 1) 优先走游戏公开 API：onStartGame() 是开始按钮真正的处理函数
+            var apiOk:Boolean = false;
+            try
             {
-                // 合成点击没生效：改走游戏公开 API（等价于开始按钮的 onStart）
-                if (now - _apiFallbackAt > 1500)
+                yd["iCurPass"] = 1;
+                yc["onStartGame"]();  // 比 clickButton 可靠，直接触发服务器 8418
+                apiOk = true;
+            }
+            catch (eApi:Error) { noteError("onStartGame", eApi); }
+
+            // 2) 兜底：模拟点击按钮（某些版本按钮名不同）
+            if (!apiOk || visibleNamed(panel, "fla_mcStartGame"))
+            {
+                var btn:DisplayObject = findByName(panel, "fla_btnStart");
+                if (btn) clickButton(btn);
+
+                // 仍在开始界面 → 备用 API
+                if (visibleNamed(panel, "fla_mcStartGame") && now - _apiFallbackAt > 1500)
                 {
                     _apiFallbackAt = now;
                     try
@@ -330,11 +341,12 @@ package
                         yd["iCurPass"] = 1;
                         yc["onOpenNextPass"]();
                     }
-                    catch (e:Error) { noteError("开始兜底", e); }
+                    catch (e:Error) { noteError("开始兜底2", e); }
                 }
                 return;
             }
 
+            // 3) 成功离开开始界面
             _inSession = true;
             _endSeen = false;
             _sessionLeave = _left;
@@ -351,6 +363,23 @@ package
 
             var playerView:DisplayObject = findByName(panel, "fla_mcPlayers");
             if (!playerView) return;
+
+            // 关键修复：玩家对象未初始化监听器时，按键会被丢弃
+            // 检查 m_bIsA/m_bIsD 是否可读（undefined=未初始化，true/false=已就绪）
+            var playerReady:Boolean = true;
+            try
+            {
+                var aFlag:* = priv(playerView, "m_bIsA");
+                var dFlag:* = priv(playerView, "m_bIsD");
+                if (aFlag === undefined || dFlag === undefined) playerReady = false;
+            }
+            catch (e:Error) { playerReady = false; }
+            if (!playerReady)
+            {
+                _status = "玩家对象未就绪，等待初始化…";
+                _lastProgressAt = now; // 不触发卡死重开
+                return;
+            }
 
             // 收集掉落物（面板的直接子物体中类名为 YuanXiaoDrop 的精灵）
             var drops:Array = [];
@@ -576,12 +605,44 @@ package
 
         private function findPanel():DisplayObjectContainer
         {
-            if (_panel && _panel["stage"] != null) return _panel;
+            // 缓存的面板仍在舞台上且可见 → 直接用
+            if (_panel && _panel["stage"] != null)
+            {
+                try { if (Boolean(_panel["visible"])) return _panel; } catch (e:Error) { }
+            }
             _panel = null;
             if (!_stage) return null;
-            var found:DisplayObject = findByClass(_stage, "YuanXiaoPanle");
-            _panel = found as DisplayObjectContainer;
-            return _panel;
+
+            // 遍历舞台找 所有 YuanXiaoPanle，取 visible=true 且 stage 不为空的那个
+            var candidates:Array = [];
+            findAllByClass(_stage, "YuanXiaoPanle", candidates);
+            for (var i:int = 0; i < candidates.length; i++)
+            {
+                var p:DisplayObjectContainer = candidates[i] as DisplayObjectContainer;
+                if (p && p["stage"] != null)
+                {
+                    try { if (Boolean(p["visible"])) { _panel = p; return _panel; } } catch (e2:Error) { }
+                }
+            }
+            // 兜底：取第一个在舞台上的
+            for (var j:int = 0; j < candidates.length; j++)
+            {
+                var p2:DisplayObjectContainer = candidates[j] as DisplayObjectContainer;
+                if (p2 && p2["stage"] != null) { _panel = p2; return _panel; }
+            }
+            return null;
+        }
+
+        private function findAllByClass(root:DisplayObject, classFragment:String, out:Array):void
+        {
+            if (!root) return;
+            if (classNameOf(root).indexOf(classFragment) >= 0) out.push(root);
+            var cont:DisplayObjectContainer = root as DisplayObjectContainer;
+            if (!cont) return;
+            for (var i:int = 0; i < cont.numChildren; i++)
+            {
+                findAllByClass(cont.getChildAt(i), classFragment, out);
+            }
         }
 
         private function classNameOf(o:Object):String

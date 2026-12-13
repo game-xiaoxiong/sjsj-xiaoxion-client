@@ -15,7 +15,7 @@ const { createPKAgentBridge } = require('../src/pk-agent-bridge');
 const { createLocalKnowledgeStore } = require('../src/local-knowledge');
 const { dispatchKnowledge } = require('../src/game-session-bridge');
 
-const GAME_DATA = path.join(__dirname, '..', 'maiyatang-knowledge.json');
+const GAME_DATA = path.join(__dirname, '..', 'data', 'game-data.json');
 
 function sk(slot, name, extra) {
   return Object.assign({ slot: slot, id: 1000 + slot, name: name, x: 0, y: 0,
@@ -384,7 +384,7 @@ function fakeModel(answers) {
 }
 
 async function testMainDispatch(root) {
-  const settings = { answerer: { aiAssist: true, vectorStorePath: path.join(root, 'main-db') } };
+  const settings = { vectorStorePath: path.join(root, 'main-db'), model: { baseUrl: 'http://127.0.0.1:9999/v1', model: 'fake', apiKey: '' } };
   const fake = await fakeModel([
     JSON.stringify({ style: 'counter', opener: [1, 2], prioritySlots: [2, 1, 3], preferredRange: 120,
       threats: [{ name: '威震华夏', reaction: 'dodge' }, { name: '千里单骑', reaction: 'interrupt' }],
@@ -422,7 +422,7 @@ async function testMainDispatch(root) {
     assert.strictEqual(cached.plan.style, 'counter');
     assert.strictEqual(fake.calls.length, 1);
     // 不同敌方武魂不会误用缓存。
-    const store = createLocalKnowledgeStore(settings.answerer.vectorStorePath);
+    const store = createLocalKnowledgeStore(settings.vectorStorePath);
     assert.strictEqual(store.findPKProfile('pk-s10026-e10012-l60-abc'), null);
 
     // 连输两场后重新分析，并带上战绩。

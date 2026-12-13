@@ -147,7 +147,8 @@ function synergy(profiles) {
 
 function createSoulRecommender(options) {
   const settings = options || {};
-  const file = settings.knowledgePath || path.join(__dirname, '..', 'maiyatang-knowledge.json');
+  // 随程序发布的武魂/星魂种子数据
+  const file = settings.knowledgePath || path.join(__dirname, '..', 'data', 'game-data.json');
   const matchupFile = settings.matchupPath || path.join(__dirname, '..', 'data', 'pk-matchup-stats.json');
   let souls = loadKnowledge(file);
   let matchup = {};

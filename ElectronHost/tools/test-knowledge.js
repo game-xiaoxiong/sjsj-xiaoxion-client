@@ -42,7 +42,7 @@ try {
   assert.throws(function () {
     store.learn({ kind: 'quiz', question: 'invalid', choices: ['a'], answerIndex: 8 });
   });
-  assert.ok(fs.existsSync(path.join(root, 'maiyatang-knowledge.json')));
+  assert.ok(fs.existsSync(path.join(root, 'dati-knowledge.json')));
   console.log('[knowledge-test] OK');
 } finally {
   fs.rmSync(root, { recursive: true, force: true });

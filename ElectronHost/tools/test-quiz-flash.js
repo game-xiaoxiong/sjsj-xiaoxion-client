@@ -46,7 +46,8 @@ if (process.type === 'renderer') {
       '-output=' + swf, path.join(__dirname, 'fixtures', 'QuizBridgeSmoke.as')], { encoding: 'utf8' });
     assert.strictEqual(compiled.status, 0, String(compiled.error || '') + compiled.stdout + compiled.stderr);
     assert.strictEqual(fs.readFileSync(swf)[3], 11);
-    const settings = { answerer: { aiAssist: false, vectorStorePath: path.join(root, 'knowledge') } };
+    const knowledgeDir = path.join(root, 'knowledge');
+    const settings = { vectorStorePath: knowledgeDir, model: {} };
     const events = [];
     ipcMain.handle('smoke-knowledge', (_, payload) => dispatchKnowledge(payload, {
       getSettings: () => settings,
@@ -112,7 +113,7 @@ if (process.type === 'renderer') {
       assert.strictEqual(result.accepted, true);
       assert.strictEqual(result.result.count, 1);
       assert(events.some(e => e.event === 'knowledge.learn.saved'));
-      const store = createLocalKnowledgeStore(settings.answerer.vectorStorePath);
+      const store = createLocalKnowledgeStore(knowledgeDir);
       assert.strictEqual(store.status().quizCount, 1);
       const resolved = await dispatchKnowledge({ ...payload, action: 'resolve' }, {
         getSettings: () => settings, getModel: () => null

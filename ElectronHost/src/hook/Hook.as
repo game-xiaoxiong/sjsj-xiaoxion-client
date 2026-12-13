@@ -69,6 +69,11 @@ package
         private var _pkCount:int = 1;
         private var _pkAIEnabled:Boolean = false;
         private var _pkTrackEnemy:Boolean = true;
+        // 测试PK（公平约战模式）
+        private var _tpkCount:int = 1;
+        private var _tpkAIEnabled:Boolean = false;
+        private var _tpkTrackEnemy:Boolean = true;
+        private var _tpkFair:Boolean = true;
         private var _farm:FarmFight;
         private var _frameRateControl:FrameRateControl;
         private var _jChain:JChainFilter;
@@ -136,6 +141,7 @@ package
                 // 日常答题/躲猫猫 → 主控板本机知识库与 AI 回传
                 ExternalInterface.addCallback("mytDailyAgentResult", mytDailyAgentResult);
                 ExternalInterface.addCallback("mytPKStart", mytPKStart);
+                ExternalInterface.addCallback("mytPKTestStart", mytPKTestStart);
                 ExternalInterface.addCallback("mytSXStart", mytSXStart);
                 ExternalInterface.addCallback("mytPKAIResult", mytPKAIResult);
                 // 2026-11-29 卡顿优化：协议抓包默认关闭，可在需要时开关
@@ -200,6 +206,15 @@ package
             a.push("pktrack=" + ((_pk && _pk.trackEnemy) ? 1 : 0));
             a.push("pkstatus=" + (_pk ? _pk.statusText : "未运行"));
             a.push("pkdecision=" + (_pk ? _pk.lastDecision : ""));
+            // 测试PK(公平约战)状态复用同一实例，加前缀区分
+            a.push("tpkrunning=" + ((_pk && _pk.running) ? 1 : 0));
+            a.push("tpkrounds=" + (_pk ? _pk.matchCount : 0));
+            a.push("tpkmax=" + (_pk ? _pk.maxMatches : 1));
+            a.push("tpkai=" + ((_pk && _pk.aiEnabled) ? 1 : 0));
+            a.push("tpktrack=" + ((_pk && _pk.trackEnemy) ? 1 : 0));
+            a.push("tpkfair=1");
+            a.push("tpkstatus=" + (_pk ? _pk.statusText : "未运行"));
+            a.push("tpkdecision=" + (_pk ? _pk.lastDecision : ""));
             a.push("jchain=" + ((_jChain && _jChain.isEnabled) ? 1 : 0));
             a.push("attackrate=" + ((_attackRate && _attackRate.on) ? 1 : 0));
             a.push("collect=" + (_demoOn ? 1 : 0));
@@ -318,6 +333,26 @@ package
                 else if (kv[0] == "track") _pkTrackEnemy = String(kv[1]) == "1";
             }
             runCommand("pk_config");
+        }
+
+        // 测试PK（公平约战模式）：opts=count=1;ai=0;track=1;fair=1
+        public function mytPKTestStart(opts:String):void
+        {
+            _tpkCount = 1;
+            _tpkAIEnabled = false;
+            _tpkTrackEnemy = true;
+            _tpkFair = true;
+            var parts:Array = String(opts || "").split(";");
+            for each (var part:String in parts)
+            {
+                var kv:Array = part.split("=");
+                if (kv.length != 2) continue;
+                if (kv[0] == "count") _tpkCount = Math.max(1, Math.min(999, int(kv[1])));
+                else if (kv[0] == "ai") _tpkAIEnabled = String(kv[1]) == "1";
+                else if (kv[0] == "track") _tpkTrackEnemy = String(kv[1]) == "1";
+                else if (kv[0] == "fair") _tpkFair = String(kv[1]) == "1";
+            }
+            runCommand("pk_test_config");
         }
 
         public function mytPKAIResult(requestId:String, resultJson:String):void
@@ -766,6 +801,9 @@ package
                 case "pk_config":
                     if (!_pk || !_pk.running) stopOtherScripts("pk");
                     ensurePK().startConfigured(_pkCount, _pkAIEnabled, _pkTrackEnemy); break;
+                case "pk_test_config":
+                    if (!_pk || !_pk.running) stopOtherScripts("pk_test");
+                    ensurePK().startTestConfigured(_tpkCount, _tpkAIEnabled, _tpkTrackEnemy, _tpkFair); break;
                 case "attackrate":
                     logLine("[菜单] 攻击频率调整（" + (ensureAttackRate().on ? "停止" : "启动") + "）");
                     ensureAttackRate().toggle(); break;
@@ -781,7 +819,7 @@ package
             if (next != "daily" && _dailyOn) dailyStop("切换脚本");
             if (_dtOn && !_dailyOn) dtStop("切换脚本");
             if (next != "capture" && _mythk && _mythk.capturing) _mythk.stopCapture("切换脚本");
-            if (next != "pk" && _pk && _pk.running) _pk.stop("切换脚本");
+            if (next != "pk" && next != "pk_test" && _pk && _pk.running) _pk.stop("切换脚本");
             if (next != "shuangxiang" && _sx && _sx.running) _sx.stop("切换脚本");
         }
 

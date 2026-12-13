@@ -34,7 +34,7 @@ let server = null;
 let port = 0;
 let logFn = function () {};
 let sessionSettingsProvider = function () {
-  return { agents: { pk: false, quiz: false, dungeon: false }, answerer: { aiAssist: false } };
+  return { agents: { pk: true, quiz: true, dungeon: true }, model: null };
 };
 let sessionModelProvider = function () { return null; };
 let dailyAgentLog = function () {};

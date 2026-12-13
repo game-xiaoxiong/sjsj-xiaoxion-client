@@ -27,7 +27,7 @@ function pad(text, width) {
 }
 
 function main() {
-  const recommender = createSoulRecommender({ knowledgePath: path.join(__dirname, '..', 'maiyatang-knowledge.json') });
+  const recommender = createSoulRecommender({ knowledgePath: path.join(__dirname, '..', 'data', 'game-data.json') });
   const json = has('json');
 
   if (has('profile')) {

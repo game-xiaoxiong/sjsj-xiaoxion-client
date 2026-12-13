@@ -29,7 +29,7 @@ async function run() {
   try {
     const defaultPath = path.join(root, 'program', 'data', 'vector-db');
     const store = createSettingsStore(root, safeStorage, { defaultVectorStorePath: defaultPath });
-    assert.strictEqual(store.getPublic().answerer.vectorStorePath, defaultPath,
+    assert.strictEqual(store.getPublic().vectorStorePath, defaultPath,
       'vector store should default under program data directory');
     // 校场 PK 默认值：指挥自适应、回放开启、策略来源规则。
     assert.deepStrictEqual(store.getPublic().pk, {
@@ -39,24 +39,24 @@ async function run() {
     });
     const result = store.save({
       theme: 'fresh',
-      answerer: { aiAssist: true, vectorStorePath: '' },
-      agents: { pk: true, quiz: true, dungeon: false },
-      activeModelId: 'deepseek-1',
-      models: [
-        { id: 'deepseek-1', name: 'DeepSeek', provider: 'deepseek',
-          baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', apiKey: 'secret-test-key' },
-        { id: 'bad-url', name: 'Rejected', baseUrl: 'file:///etc/passwd', model: 'bad' }
-      ]
+      model: {
+        id: 'deepseek-1',
+        name: 'DeepSeek',
+        provider: 'deepseek',
+        baseUrl: 'https://api.deepseek.com/v1',
+        model: 'deepseek-chat',
+        apiKey: 'secret-test-key'
+      },
+      vectorStorePath: ''
     });
     assert.strictEqual(result.theme, 'fresh');
-    assert.strictEqual(result.answerer.aiAssist, true);
-    assert.strictEqual(result.answerer.vectorStorePath, defaultPath);
-    assert.strictEqual(result.models.length, 1, 'invalid model URL should be rejected');
-    assert.strictEqual(result.models[0].hasApiKey, true);
+    assert.strictEqual(result.model.id, 'deepseek-1');
+    assert.strictEqual(result.model.hasApiKey, true);
+    assert.strictEqual(result.vectorStorePath, defaultPath);
     // 非法 PK 设置回退默认；合法值保留。
     const savedPk = store.save({
-      answerer: { aiAssist: true, vectorStorePath: '' },
-      models: [],
+      vectorStorePath: '',
+      model: {},
       pk: { commander: { enabled: false, rateMode: 'turbo', eventMinIntervalMs: 99999 },
         replay: { enabled: false }, policyMode: 'rl' }
     }).pk;
@@ -66,8 +66,8 @@ async function run() {
       policyMode: 'rule'
     });
     const keptPk = store.save({
-      answerer: { aiAssist: true, vectorStorePath: '' },
-      models: [],
+      vectorStorePath: '',
+      model: {},
       pk: { commander: { enabled: true, rateMode: 'hz1', eventMinIntervalMs: 300 },
         replay: { enabled: true }, policyMode: 'bc' }
     }).pk;
@@ -78,18 +78,28 @@ async function run() {
     });
     // 保存设置时未提供 pk 字段：保留已保存的 PK 配置，不清回默认。
     const preserved = store.save({
-      answerer: { aiAssist: true, vectorStorePath: '' },
-      activeModelId: 'deepseek-1',
-      models: [{ id: 'deepseek-1', name: 'DeepSeek', provider: 'deepseek',
-        baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', apiKey: 'secret-test-key' }]
+      vectorStorePath: '',
+      model: {
+        id: 'deepseek-1',
+        name: 'DeepSeek',
+        provider: 'deepseek',
+        baseUrl: 'https://api.deepseek.com/v1',
+        model: 'deepseek-chat',
+        apiKey: 'secret-test-key'
+      }
     }).pk;
     assert.deepStrictEqual(preserved, keptPk, '保存其他设置不应重置 PK 配置');
     // 恢复默认，后续用例不受影响。
-    store.save({ theme: 'fresh', answerer: { aiAssist: true, vectorStorePath: '' },
-      activeModelId: 'deepseek-1',
-      models: [{ id: 'deepseek-1', name: 'DeepSeek', provider: 'deepseek',
-        baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', apiKey: 'secret-test-key' }] });
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(result.models[0], 'apiKey'), false,
+    store.save({ theme: 'fresh', vectorStorePath: '',
+      model: {
+        id: 'deepseek-1',
+        name: 'DeepSeek',
+        provider: 'deepseek',
+        baseUrl: 'https://api.deepseek.com/v1',
+        model: 'deepseek-chat',
+        apiKey: 'secret-test-key'
+      } });
+    assert.strictEqual(Object.prototype.hasOwnProperty.call(result.model, 'apiKey'), false,
       'renderer must not receive the API key');
 
     const disk = fs.readFileSync(path.join(root, 'settings.json'), 'utf8');
@@ -103,14 +113,18 @@ async function run() {
     if (process.platform === 'win32') {
       const dpapiStore = createSettingsStore(path.join(root, 'dpapi'), null);
       const dpapiResult = dpapiStore.save({
-        models: [{ id: 'win-key', name: 'Windows protected', baseUrl: 'https://api.example.com/v1',
-          model: 'example-chat', apiKey: 'dpapi-test-key' }],
-        activeModelId: 'win-key'
+        model: {
+          id: 'win-key',
+          name: 'Windows protected',
+          baseUrl: 'https://api.example.com/v1',
+          model: 'example-chat',
+          apiKey: 'dpapi-test-key'
+        }
       });
       const dpapiDisk = fs.readFileSync(path.join(root, 'dpapi', 'settings.json'), 'utf8');
       assert.ok(dpapiDisk.indexOf('dpapi:') >= 0);
       assert.strictEqual(dpapiDisk.indexOf('dpapi-test-key'), -1);
-      assert.strictEqual(dpapiResult.models[0].hasApiKey, true);
+      assert.strictEqual(dpapiResult.model.hasApiKey, true);
     }
 
     let sessionCode = 0;
@@ -160,16 +174,14 @@ async function run() {
     await new Promise(function (resolve) { modelServer.listen(0, '127.0.0.1', resolve); });
     const modelStore = createSettingsStore(path.join(root, 'agent'), safeStorage);
     modelStore.save({
-      answerer: { aiAssist: true, vectorStorePath: path.join(root, 'agent', 'vector-db') },
-      agents: { pk: true },
-      activeModelId: 'local-model',
-      models: [{
+      vectorStorePath: path.join(root, 'agent', 'vector-db'),
+      model: {
         id: 'local-model',
         name: 'Local test',
         baseUrl: 'http://127.0.0.1:' + modelServer.address().port + '/v1',
         model: 'test-chat',
         apiKey: 'local-test-key'
-      }]
+      }
     });
     const request = new EventEmitter();
     request.method = 'POST';

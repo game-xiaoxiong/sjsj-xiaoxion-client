@@ -121,7 +121,7 @@ async function main() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'myt-daily-bridge-'));
   try {
     const events = [];
-    const options = { getSettings: () => ({ answerer: { aiAssist: false, vectorStorePath: root } }),
+    const options = { getSettings: () => ({ vectorStorePath: root, model: {} }),
       getModel: () => { throw new Error('must not call model'); },
       log: (event, value) => events.push({ event, value }) };
     h = harness({ invoke: value => dispatchKnowledge(value, options) });
@@ -135,13 +135,13 @@ async function main() {
     const again = await dispatchKnowledge(payload, options);
     assert.strictEqual(again.count, 1, 'retries upsert rather than duplicate records');
     assert.strictEqual(createLocalKnowledgeStore(root).status().quizCount, 1);
-    assert.strictEqual(JSON.parse(fs.readFileSync(path.join(root, 'maiyatang-knowledge.json'))).records[0].question,
+    assert.strictEqual(JSON.parse(fs.readFileSync(path.join(root, 'dati-knowledge.json'))).records[0].question,
       payload.question, 'control characters survive persistence');
 
     const blocked = path.join(root, 'not-a-directory');
     fs.writeFileSync(blocked, 'fixture');
     const failure = await dispatchKnowledge(payload, { ...options,
-      getSettings: () => ({ answerer: { vectorStorePath: blocked } }) });
+      getSettings: () => ({ vectorStorePath: blocked, model: {} }) });
     assert.strictEqual(failure.ok, false);
     assert(failure.error.includes('写库失败'));
     assert.strictEqual(failure.requestId, payload.requestId);

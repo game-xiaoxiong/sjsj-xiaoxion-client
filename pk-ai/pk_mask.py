@@ -139,6 +139,23 @@ def reject_reason(m: Dict, action: Dict) -> str:
 def neutral() -> Dict:
     return {'moveX': 0, 'moveY': 0, 'attack': 'wait', 'skillSlot': 0}
 
+
+def mask_to_array(m: Dict):
+    """掩码转 13 维布尔数组，顺序对应 ACTIONS: wait, up, down, left, right, j, kj, skill1-6"""
+    import numpy as np
+    arr = np.zeros(13, dtype=bool)
+    arr[0] = True  # wait 永远允许
+    arr[1] = m['mv']['up']
+    arr[2] = m['mv']['down']
+    arr[3] = m['mv']['left']
+    arr[4] = m['mv']['right']
+    arr[5] = m['j']
+    arr[6] = m['kj']
+    for slot in range(1, 7):
+        arr[6 + slot] = m['sk'].get(slot, False)
+    return arr
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--check', help='JSONL 文件路径，逐行校验并输出掩码数组')

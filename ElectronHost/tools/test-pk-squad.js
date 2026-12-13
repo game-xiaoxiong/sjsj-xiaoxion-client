@@ -8,7 +8,7 @@ const { createSoulRecommender } = require('../src/pk-soul-recommender');
 const { createPKSquad } = require('../src/pk-squad');
 
 function testSoulRecommender() {
-  const recommender = createSoulRecommender({ knowledgePath: path.join(__dirname, '..', 'maiyatang-knowledge.json') });
+  const recommender = createSoulRecommender({ knowledgePath: path.join(__dirname, '..', 'data', 'game-data.json') });
   const souls = recommender.souls;
   assert.ok(souls.size >= 100, '知识库应加载至少 100 个武魂，实际 ' + souls.size);
 

@@ -46,7 +46,8 @@ function loadSkillInfoCache() {
 
   _skillInfoCache = new Map();
   try {
-    const kbPath = path.join(__dirname, '..', 'maiyatang-knowledge.json');
+    // 随程序发布的武魂/星魂种子数据
+    const kbPath = path.join(__dirname, '..', 'data', 'game-data.json');
     if (!fs.existsSync(kbPath)) return _skillInfoCache;
 
     const data = JSON.parse(fs.readFileSync(kbPath, 'utf8'));

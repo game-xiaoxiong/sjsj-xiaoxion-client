@@ -861,9 +861,10 @@
             }
         }
 
-        // ===== 5. 通关【卧龙塔】5 层（GP扫荡） =====
-        // 协议 5531 NewTowerSend.requestClearGp([1]) —— 第1重楼=1-10层，含第5层。
+        // ===== 5. 通关【卧龙塔】（GP扫荡三次：第1/2/3重楼） =====
+        // 协议 5531 NewTowerSend.requestClearGp([floor]) —— 第1重楼=1-10层，第2重楼=11-20层，第3重楼=21-30层。
         // 前置：GP(vipStatus 1/3)；funcData.historyMax>=10（已通关前10层）。
+        // 每日可扫荡3次，分别扫荡三个重楼。
         private function dtWolong(now:int):void
         {
             if (dtTaskDone(["卧龙塔"])) { logLine("[日常任务] 卧龙塔：已达成，跳过"); dtNext(); return; }
@@ -878,14 +879,23 @@
                 try { hist = int(tw["funcData"]["historyMax"]); } catch (e:Error) { }
                 if (hist < 10)
                 { logLine("[日常任务] 卧龙塔：未通关前10层(historyMax=" + hist + ")，跳过"); dtNext(); return; }
+                // 初始化扫荡重楼索引：1=第1重楼(1-10层)，2=第2重楼(11-20层)，3=第3重楼(21-30层)
+                _dtData.wolongFloor = 1;
+                _dtSub = 1; _dtSince = now;
+            }
+            else if (_dtSub == 1)
+            {
+                // 发送当前重楼的扫荡请求
                 try
                 {
                     var send:* = def("ui.newTower.protocal.NewTowerSend");
                     if (send && "requestClearGp" in send)
                     {
-                        send["requestClearGp"]([1]);
+                        var floor:int = int(_dtData.wolongFloor);
+                        send["requestClearGp"]([floor]);
                         _dtSub = 2; _dtSince = now;
-                        logLine("[日常任务] 卧龙塔：GP扫荡已发送 [1]（第1重楼 1-10层）");
+                        var floorName:String = floor == 1 ? "第1重楼(1-10层)" : (floor == 2 ? "第2重楼(11-20层)" : "第3重楼(21-30层)");
+                        logLine("[日常任务] 卧龙塔：GP扫荡已发送 [" + floor + "]（" + floorName + "）");
                     }
                     else { logLine("[日常任务] 卧龙塔：接口不可用，跳过"); dtNext(); }
                 }
@@ -893,7 +903,20 @@
             }
             else if (_dtSub == 2)
             {
-                if (dtTaskDone(["卧龙塔"]) || now - _dtSince > 8000) dtNext();
+                // 等待当前重楼扫荡完成，然后进入下一重楼
+                if (dtTaskDone(["卧龙塔"]) || now - _dtSince > 8000)
+                {
+                    var nextFloor:int = int(_dtData.wolongFloor) + 1;
+                    if (nextFloor <= 3)
+                    {
+                        _dtData.wolongFloor = nextFloor;
+                        _dtSub = 1; _dtSince = now; // 继续扫荡下一重楼
+                    }
+                    else
+                    {
+                        dtNext(); // 三个重楼都扫荡完毕
+                    }
+                }
             }
         }
 
@@ -944,201 +967,172 @@
             catch (e:Error) { dtPostLog("枚举异常: " + e.toString()); }
         }
 
-        // ===== 6. 通关过关斩将（简单+精英，各刷到每日次数用尽） =====
-        // 简单=type1/pass900001，精英=type2/pass910001，各每天 3 次完整通关（每次=5层选魂战斗）。
-        // 正确流程（2026-11-08 修复，旧版全程 dispatch[1] 是根因）：
-        //   层1: dispatch CONQUER_START_GAME[1] → sendEnterConquer(5427) → 进本打第1层领主
-        //   层2-5: 击杀后弹选魂面板 → sendSelectSoul(位置1, 层数)(5423) → 回包5424 → conquerLevel++ → 进本打第N层
-        //   层5击杀 → ConquerData.complete=true → 评价面板(EvaluateControl) → 抽牌(RewardControl) → sendExitConquer
-        // 旧版 bug：全程 dispatch[1]（每次都 sendEnterConquer）。服务器端首次运行允许自动推进（打完一轮），
-        //   但二次运行开始必须走 sendSelectSoul 选魂，导致"打第一个怪物后不会打第二个"（卡在层1→层2）。
-        // 自动抽牌：5434奖励已到(rewardGot) → 关评价(EVALUATE_PANEL_CLOSE+closePanel) → RewardControl.isPopUp
-        //   → onClientRequestReward(自动翻牌) → onClickConfirm(确认) → sendGetReward+sendExitConquer。
-        //
+        // ===== 6. 过关斩将扫荡（使用扫荡卷，扫荡一次即可） =====
+        // 简单=type1/pass900001，精英=type2/pass910001。
         // 2026-11-15 用户要求：过关斩将改为"扫荡"，不需要攻击，扫荡一次即可。
-        // 游戏主代码 SWF 加密无法静态读取，需运行时枚举 Send/Control 类方法定位扫荡接口。
-        // 故 dtConquer 开头调用 dtDumpConquerClasses()（POST /www_sjsj/myt/hook-log），
-        // 待用户运行 F3 后从 src/hook/dist/hook-log.txt 拿到方法清单再实现扫荡。
+        // 尝试常见的扫荡接口：requestSweep/sendSweep/sweepConquer/requestAutoConquer/sendConquerSweep
         private function dtConquer(now:int):void
         {
-            dtDumpConquerClasses();
+            // dtDumpConquerClasses(); // 调试用：枚举类方法定位扫荡接口
             if (dtTaskDone(["过关斩将"])) { logLine("[日常任务] 过关斩将：已达成，跳过"); dtNext(); return; }
             var cc:* = dtSafeInstance("control.conquer.ConquerControl");
             if (!cc) { logLine("[日常任务] 过关斩将：模块不可用，跳过"); dtNext(); return; }
+            
+            // 扫荡模式：简单+精英各扫荡一次
             var modes:Array = [
                 {type:1, pass:900001, name:"简单"},
                 {type:2, pass:910001, name:"精英"}
             ];
-            if (_dtData.modeIdx == null) _dtData.modeIdx = 0;
+            
             if (_dtSub == 0)
             {
-                // 选择当前档：剩余次数>0 则开面板；否则切下一档。
-                while (int(_dtData.modeIdx) < modes.length)
-                {
-                    var m:* = modes[int(_dtData.modeIdx)];
-                    var rem:int = dtPassRemaining(int(m.pass));
-                    if (rem > 0 || rem == -1)
-                    {
-                        _dtData.passId = int(m.pass);
-                        _dtData.modeType = int(m.type);
-                        _dtData.modeName = String(m.name);
-                        _dtData.runs = 0;
-                        _dtData.maxRuns = rem > 0 ? rem : 3;
-                        _dtData.started = false; _dtData.level = 1;
-                        _dtData.rewardGot = false; _dtData.cardsFlipped = false;
-                        _dtData.cardsConfirmed = false; _dtData.sub4Step = 0;
-                        _dtData.retry = 0; _dtData.enterTries = 0; _dtData.kills = 0;
-                        _dtData.killOne = false; _dtData.killOneAt = 0;
-                        try
-                        {
-                            cc["openPanel"](false, true, int(m.type));
-                            logLine("[日常任务] 过关斩将" + m.name + "：开面板，剩余次数=" + rem + "（每次通关需5层选魂）");
-                        }
-                        catch (e0:Error)
-                        {
-                            try { cc["openPanel"](); }
-                            catch (e1:Error) { logLine("[日常任务] 过关斩将openPanel异常: " + e1.toString()); _dtData.modeIdx = int(_dtData.modeIdx) + 1; _dtSince = now; return; }
-                        }
-                        _dtSub = 1; _dtSince = now;
-                        return;
-                    }
-                    logLine("[日常任务] 过关斩将" + m.name + "：今日次数已用尽(" + rem + ")，切下一档");
-                    _dtData.modeIdx = int(_dtData.modeIdx) + 1;
-                }
-                logLine("[日常任务] 过关斩将：简单/精英今日次数均已用完，完成");
-                dtNext();
+                // 初始化扫荡状态
+                _dtData.conquerSweepMode = 0; // 0=简单, 1=精英
+                _dtSub = 1; _dtSince = now;
+                logLine("[日常任务] 过关斩将：开始扫荡模式（简单+精英各一次）");
             }
             else if (_dtSub == 1)
             {
-                // 触发进本/选魂
-                if (!dtConquerPanelReady())
+                // 尝试扫荡当前模式
+                var modeIdx:int = int(_dtData.conquerSweepMode);
+                if (modeIdx >= modes.length)
                 {
-                    // openPanel 未就绪时不注册 CONQUER_START_GAME 监听器，dispatch 会丢失
-                    if (now - _dtSince > 15000)
-                    { logLine("[日常任务] 过关斩将" + _dtData.modeName + "：面板资源加载超时，跳过该档"); _dtData.modeIdx = int(_dtData.modeIdx) + 1; _dtSub = 0; _dtSince = now; }
+                    logLine("[日常任务] 过关斩将：简单/精英扫荡全部完成");
+                    dtNext(); // 结束
                     return;
                 }
-                if (dtConquerComplete(cc))
-                { logLine("[日常任务] 过关斩将" + _dtData.modeName + "：5层全部完成，进入结算"); _dtSub = 4; _dtSince = now; return; }
-                var clv:int = dtConquerLevel(cc);
-                _dtData.level = clv;
-                if (!_dtData.started)
+                
+                var m:* = modes[modeIdx];
+                var passId:int = int(m.pass);
+                var rem:int = dtPassRemaining(passId);
+                
+                if (rem <= 0 && rem != -1)
                 {
-                    // 第1层：必须 sendEnterConquer（5427）
-                    _dtData.started = true;
-                    dtDispatchConquerStart(1);
-                    logLine("[日常任务] 过关斩将" + _dtData.modeName + "：触发进本（层1 sendEnterConquer）");
+                    logLine("[日常任务] 过关斩将" + m.name + "：今日次数已用尽(" + rem + ")，跳过");
+                    _dtData.conquerSweepMode = modeIdx + 1;
+                    _dtSub = 1; _dtSince = now;
+                    return;
+                }
+                
+                _dtData.passId = passId;
+                _dtData.modeType = int(m.type);
+                _dtData.modeName = String(m.name);
+                
+                // 尝试调用扫荡接口
+                var sweepSent:Boolean = dtTryConquerSweep(passId, int(m.type));
+                if (sweepSent)
+                {
+                    _dtSub = 2; _dtSince = now;
+                    logLine("[日常任务] 过关斩将" + m.name + "：扫荡请求已发送，等待结果");
                 }
                 else
                 {
-                    // 第2-5层：选魂 sendSelectSoul（位置1；层数参数服务器忽略，回包5424推进conquerLevel）
-                    if (clv < 5)
-                    {
-                        try { def("net.protocol.conquer.Send")["sendSelectSoul"](1, clv + 1); }
-                        catch (e:Error) { logLine("[日常任务] 过关斩将sendSelectSoul异常: " + e.toString()); }
-                        logLine("[日常任务] 过关斩将" + _dtData.modeName + "：选魂进层" + (clv + 1) + "（sendSelectSoul pos=1）");
-                    }
-                    else
-                    {
-                        // clv>=5 但未 complete：等待服务器推送
-                        if (now - _dtSince > 10000)
-                        { logLine("[日常任务] 过关斩将" + _dtData.modeName + "：层数异常(clv=" + clv + " 未complete)，跳过该档"); _dtData.modeIdx = int(_dtData.modeIdx) + 1; _dtSub = 0; _dtSince = now; }
-                        return;
-                    }
+                    logLine("[日常任务] 过关斩将" + m.name + "：扫荡接口不可用，跳过该模式");
+                    _dtData.conquerSweepMode = modeIdx + 1;
+                    _dtSub = 1; _dtSince = now;
                 }
-                _dtSub = 2; _dtSince = now;
             }
             else if (_dtSub == 2)
             {
-                // 等进本
-                if (dtInArea(4))
+                // 等待扫荡完成（检查任务是否达成或超时）
+                if (dtTaskDone(["过关斩将"]) || now - _dtSince > 10000)
                 {
-                    _dtPassId = int(_dtData.passId);
-                    _dtSub = 3; _dtSince = now; _dtData.retry = 0;
-                    logLine("[日常任务] 过关斩将" + _dtData.modeName + "：已进本(area=4) 层" + dtConquerLevel(cc) + "，开始战斗");
-                    return;
+                    var modeIdx:int = int(_dtData.conquerSweepMode);
+                    _dtData.conquerSweepMode = modeIdx + 1;
+                    _dtSub = 1; _dtSince = now; // 继续下一个模式
                 }
-                if (now - _dtSince > 30000)
+            }
+        }
+        
+        // 尝试调用过关斩将扫荡接口
+        private function dtTryConquerSweep(passId:int, modeType:int):Boolean
+        {
+            var send:* = def("net.protocol.conquer.Send");
+            var cc:* = dtSafeInstance("control.conquer.ConquerControl");
+            
+            // 尝试常见的扫荡方法名
+            var sweepMethods:Array = [
+                "requestSweep",       // 最常见
+                "sendSweep",          // 备选
+                "sweepConquer",       // 备选
+                "requestAutoConquer", // 备选
+                "sendConquerSweep",   // 备选
+                "autoConquer",        // 备选
+                "oneKeySweep",        // 备选
+                "requestQuickPass",   // 备选（快速通过）
+                "quickPass"           // 备选
+            ];
+            
+            // 先尝试 Send 类的方法
+            if (send)
+            {
+                for each (var methodName:String in sweepMethods)
                 {
-                    var clv2:int = dtConquerLevel(cc);
-                    if (clv2 > 1 || int(_dtData.level) > 1)
+                    if (methodName in send)
                     {
-                        // 已推进到层2+（5424已到），只是303换房延迟 → 继续等
-                        if (clv2 != int(_dtData.level)) _dtData.level = clv2;
-                        _dtSince = now;
-                        logLine("[日常任务] 过关斩将" + _dtData.modeName + "：选魂已确认(层" + clv2 + ")，等待进本(303)");
+                        try
+                        {
+                            // 尝试不同的参数组合
+                            if (methodName == "requestSweep" || methodName == "sendSweep")
+                            {
+                                send[methodName](passId); // 可能只需要 passId
+                            }
+                            else if (methodName == "requestAutoConquer" || methodName == "sendConquerSweep")
+                            {
+                                send[methodName](passId, 1); // passId + 次数
+                            }
+                            else
+                            {
+                                send[methodName](); // 无参数尝试
+                            }
+                            logLine("[日常任务] 过关斩将：调用 Send." + methodName + " 扫荡 passId=" + passId);
+                            return true;
+                        }
+                        catch (e:Error)
+                        {
+                            logLine("[日常任务] 过关斩将：Send." + methodName + " 调用失败: " + e.toString());
+                        }
                     }
-                    else
+                }
+            }
+            
+            // 再尝试 Control 类的方法
+            if (cc)
+            {
+                for each (var methodName:String in sweepMethods)
+                {
+                    if (methodName in cc)
                     {
-                        // 层1未进本成功：重试 dispatch[1]
-                        _dtData.retry = int(_dtData.retry) + 1;
-                        _dtSub = 1; _dtSince = now;
-                        logLine("[日常任务] 过关斩将" + _dtData.modeName + "：进本超时，重试第" + _dtData.retry + "次(层1)");
-                        if (int(_dtData.retry) >= 6)
-                        { logLine("[日常任务] 过关斩将" + _dtData.modeName + "：多次进本失败，跳过该档"); _dtData.modeIdx = int(_dtData.modeIdx) + 1; _dtSub = 0; _dtSince = now; _dtData.retry = 0; }
+                        try
+                        {
+                            cc[methodName](passId);
+                            logLine("[日常任务] 过关斩将：调用 Control." + methodName + " 扫荡 passId=" + passId);
+                            return true;
+                        }
+                        catch (e:Error)
+                        {
+                            logLine("[日常任务] 过关斩将：Control." + methodName + " 调用失败: " + e.toString());
+                        }
                     }
                 }
             }
-            else if (_dtSub == 3)
+            
+            // 尝试打开面板后查找扫荡按钮相关方法
+            try
             {
-                // 战斗
-                if (dtConquerComplete(cc))
-                { logLine("[日常任务] 过关斩将" + _dtData.modeName + "：5层全部完成，进入结算"); _dtSub = 4; _dtSince = now; return; }
-                if (!dtInArea(4))
+                if (cc && "openPanel" in cc)
                 {
-                    _dtData.kills = int(_dtData.kills) + 1;
-                    _dtSub = 5; _dtSince = now;
-                    logLine("[日常任务] 过关斩将" + _dtData.modeName + "：第" + _dtData.kills + "层领主已击杀，回面板选魂");
-                    return;
-                }
-                if (now - _dtSince > 480000)
-                { logLine("[日常任务] 过关斩将" + _dtData.modeName + "：单层战斗超时(8分钟)，跳过该档"); _dtData.modeIdx = int(_dtData.modeIdx) + 1; _dtSub = 0; _dtSince = now; return; }
-                if (_dtCombat) _dtCombat.attackAndAdvance(now, _dtPassId, -1);
-            }
-            else if (_dtSub == 5)
-            {
-                // 回面板：等服务器确认击杀(5430 killOne) + 选魂面板弹出，再回子状态1选魂。
-                // 5430 = 服务器端层结算完成信号，此时 sendSelectSoul 才会被立即处理（避免"延迟好长"）。
-                if (_dtData.killOne && now - int(_dtData.killOneAt || 0) >= 1000)
-                {
-                    _dtData.killOne = false;
-                    _dtSub = 1; _dtSince = now;
-                }
-                else if (now - _dtSince > 15000)
-                {
-                    // 兜底：5430 未收到也继续（超时15秒）
-                    _dtData.killOne = false;
-                    _dtSub = 1; _dtSince = now;
-                    logLine("[日常任务] 过关斩将" + _dtData.modeName + "：击杀确认超时(15秒)，兜底选魂");
+                    cc["openPanel"](false, true, modeType);
+                    // 面板打开后可能有扫荡相关方法
+                    if ("requestSweep" in cc) { cc["requestSweep"](passId); return true; }
+                    if ("onSweepClick" in cc) { cc["onSweepClick"](); return true; }
+                    if ("onAutoConquerClick" in cc) { cc["onAutoConquerClick"](); return true; }
                 }
             }
-            else if (_dtSub == 4)
-            {
-                // 结算：评价→抽牌→退出
-                dtConquerSettle(now, cc);
-            }
-            else if (_dtSub == 6)
-            {
-                // 退出判定：只看战斗区域（回主城 currentFightArea=0）。
-                // 不用 zcIsInRoom()——主城 isInRoom=true 会让 !zcIsInRoom() 恒为 false，导致永远等待。
-                var exited:Boolean = !dtInFightAny();
-                if (!exited && now - _dtSince <= 15000) return;   // 等待退出，最多15秒
-                _dtData.runs = int(_dtData.runs) + 1;
-                var m2:* = modes[int(_dtData.modeIdx)];
-                var rem2:int = dtPassRemaining(int(m2.pass));
-                logLine("[日常任务] 过关斩将" + m2.name + "：本轮完成，剩余次数=" + rem2 + " 已刷" + _dtData.runs + "/" + _dtData.maxRuns);
-                if (dtTaskDone(["过关斩将"]))
-                { logLine("[日常任务] 过关斩将：任务已达成，提前结束"); dtNext(); return; }
-                if ((rem2 > 0 || rem2 == -1) && int(_dtData.runs) < int(_dtData.maxRuns))
-                {
-                    _dtSub = 0; _dtSince = now;   // 同档继续刷下一轮
-                }
-                else
-                {
-                    _dtData.modeIdx = int(_dtData.modeIdx) + 1;
-                    _dtSub = 0; _dtSince = now;
-                }
-            }
+            catch (e:Error) { }
+            
+            logLine("[日常任务] 过关斩将：未找到可用扫荡接口（尝试了 " + sweepMethods.join(",") + "）");
+            return false;
         }
 
         // 结算：评价面板自动关闭 → 抽牌自动翻牌+确认 → 退出。

@@ -853,10 +853,14 @@ app.whenReady().then(async function () {
   // 随程序发布的武魂/星魂知识库合并进当前向量库（同一版本只导入一次，不动题库/PK 经验）。
   setTimeout(function () {
     try {
-      const dir = String(settingsStore.getPublic().answerer.vectorStorePath || '').trim();
+      const dir = String(settingsStore.getPublic().vectorStorePath || '').trim();
       if (!dir) return;
-      const result = createLocalKnowledgeStore(dir).importGameData(gameSessionBridge.GAME_DATA_FILE);
-      if (result.imported || result.error) logDailyAgent('knowledge.game-data', result);
+      const store = createLocalKnowledgeStore(dir);
+      // 使用新的 importGameDataAll 方法导入到所有知识库
+      const results = store.importGameDataAll(gameSessionBridge.GAME_DATA_FILE);
+      for (const [feature, result] of Object.entries(results)) {
+        if (result.imported || result.error) logDailyAgent('knowledge.game-data', { feature: feature, ...result });
+      }
     } catch (e) {
       logDailyAgent('knowledge.game-data', { imported: false, error: String(e && e.message || e) });
     }

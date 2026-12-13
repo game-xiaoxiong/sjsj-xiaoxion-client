@@ -50,7 +50,7 @@ async function main() {
   const store = createSettingsStore(appDataDir, null);
   const publicSettings = store.getPublic();
   const settings = Object.assign({}, publicSettings, {
-    answerer: Object.assign({}, publicSettings.answerer, { vectorStorePath: dataDir })
+    vectorStorePath: dataDir
   });
   const events = [];
   const options = {
@@ -59,8 +59,10 @@ async function main() {
     log: (event, fields) => events.push({ event, fields, at: Date.now() })
   };
 
-  if (!settings.answerer || !settings.answerer.aiAssist) {
-    console.log('警告：配置中 AI 辅助答题已关闭，本地未命中时会直接返回失败。');
+  // 新结构：检查是否配置了模型
+  const modelConfig = settings.model;
+  if (!modelConfig || !modelConfig.baseUrl) {
+    console.log('警告：未配置 AI 模型，本地未命中时会直接返回失败。');
   }
   const runtime = store.getRuntimeModel();
   console.log('模型：', runtime ? `${runtime.name} (${runtime.provider}/${runtime.model}) key=${runtime.apiKey ? '有' : '无'}` : '未配置');

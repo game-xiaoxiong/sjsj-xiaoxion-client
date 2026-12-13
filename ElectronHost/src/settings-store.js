@@ -6,16 +6,24 @@ const childProcess = require('child_process');
 
 const DEFAULTS = {
   theme: 'current',
-  answerer: { aiAssist: true, vectorStorePath: '' },
-  agents: { pk: true, quiz: true, dungeon: true },
-  // 校场 PK：实时指挥频率（auto 按实测延迟自适应）、回放录制、策略来源。
+  // AI 模型：单一配置（API 地址、模型 ID、API Key）
+  model: {
+    id: '',
+    name: '',
+    provider: 'custom',
+    baseUrl: '',
+    model: '',
+    apiKeyEncrypted: ''
+  },
+  // 向量知识库目录（所有 AI 功能共用：答题器、PK、副本等）
+  // 文件命名约定：dati-knowledge.json (答题器)、pk-knowledge.json (PK)、dungeon-knowledge.json (副本)...
+  vectorStorePath: '',
+  // 校场 PK：实时指挥频率、回放录制、策略来源
   pk: {
     commander: { enabled: true, rateMode: 'auto', eventMinIntervalMs: 250 },
     replay: { enabled: true },
     policyMode: 'rule'
-  },
-  activeModelId: '',
-  models: []
+  }
 };
 
 function normalizePk(value) {
@@ -97,7 +105,6 @@ function createSettingsStore(userDataPath, safeStorage, options) {
       && process.platform === 'win32') {
       try { return dpapi(model.apiKeyEncrypted.slice(6), true); } catch (_) { return ''; }
     }
-    // Legacy safeStorage value written before the prefix was introduced.
     if (model.apiKeyEncrypted && safeStorage && safeStorage.isEncryptionAvailable()) {
       try { return safeStorage.decryptString(Buffer.from(model.apiKeyEncrypted, 'base64')); } catch (_) { return ''; }
     }
@@ -126,12 +133,9 @@ function createSettingsStore(userDataPath, safeStorage, options) {
     let raw = {};
     try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { /* first run */ }
     const value = Object.assign(clone(DEFAULTS), raw || {});
-    value.answerer = Object.assign({}, DEFAULTS.answerer, value.answerer || {});
-    value.agents = Object.assign({}, DEFAULTS.agents, value.agents || {});
+    value.model = Object.assign({}, DEFAULTS.model, value.model || {});
+    value.vectorStorePath = cleanText(value.vectorStorePath, 1024) || defaultVectorStorePath;
     value.pk = normalizePk(value.pk);
-    value.answerer.vectorStorePath = cleanText(value.answerer.vectorStorePath, 1024)
-      || defaultVectorStorePath;
-    value.models = Array.isArray(value.models) ? value.models.slice(0, 20) : [];
     value.theme = value.theme === 'fresh' ? 'fresh' : 'current';
     cache = value;
     return cache;
@@ -150,29 +154,16 @@ function createSettingsStore(userDataPath, safeStorage, options) {
     const value = read();
     return {
       theme: value.theme,
-      answerer: {
-        aiAssist: !!value.answerer.aiAssist,
-        vectorStorePath: cleanText(value.answerer.vectorStorePath, 1024)
+      model: {
+        id: cleanText(value.model.id, 80),
+        name: cleanText(value.model.name, 80),
+        provider: cleanText(value.model.provider, 30),
+        baseUrl: cleanText(value.model.baseUrl, 300),
+        model: cleanText(value.model.model, 120),
+        hasApiKey: !!value.model.apiKeyEncrypted
       },
-      agents: {
-        pk: true,
-        quiz: true,
-        dungeon: true
-      },
-      pk: normalizePk(value.pk),
-      activeModelId: cleanText(value.activeModelId, 80),
-      models: value.models.map(function (m) {
-        return {
-          id: cleanText(m.id, 80),
-          name: cleanText(m.name, 80),
-          provider: cleanText(m.provider, 30),
-          baseUrl: cleanText(m.baseUrl, 300),
-          model: cleanText(m.model, 120),
-          // Do not launch DPAPI/PowerShell just to paint the UI or service a
-          // five-second game status poll. Presence of the encrypted blob is enough.
-          hasApiKey: !!m.apiKeyEncrypted
-        };
-      })
+      vectorStorePath: cleanText(value.vectorStorePath, 1024),
+      pk: normalizePk(value.pk)
     };
   }
 
@@ -181,61 +172,46 @@ function createSettingsStore(userDataPath, safeStorage, options) {
     const old = read();
     const next = clone(DEFAULTS);
     next.theme = input.theme === 'fresh' ? 'fresh' : 'current';
-    next.answerer.aiAssist = input.answerer && input.answerer.aiAssist !== undefined
-      ? !!input.answerer.aiAssist : true;
-    next.answerer.vectorStorePath = cleanText(input.answerer && input.answerer.vectorStorePath, 1024)
-      || defaultVectorStorePath;
-    next.agents = { pk: true, quiz: true, dungeon: true };
-    // 未提供 pk 字段时保留原值（设置页暂未暴露 PK 选项，不能用默认值覆盖手工配置）。
-    next.pk = input.pk === undefined ? normalizePk(old.pk) : normalizePk(input.pk);
 
-    const oldById = Object.create(null);
-    old.models.forEach(function (m) { if (m && m.id) oldById[m.id] = m; });
-    const seen = Object.create(null);
-    const models = [];
-    (Array.isArray(input.models) ? input.models : []).slice(0, 20).forEach(function (m, index) {
-      if (!m || typeof m !== 'object') return;
-      const id = cleanText(m.id, 80) || ('model-' + Date.now() + '-' + index);
-      if (seen[id]) return;
-      const baseUrl = cleanText(m.baseUrl, 300);
-      if (!validBaseUrl(baseUrl)) return;
-      seen[id] = true;
-      const oldModel = oldById[id];
-      const key = cleanText(m.apiKey, 2048);
+    // 模型配置（单一）
+    const modelInput = input.model || {};
+    const baseUrl = cleanText(modelInput.baseUrl, 300);
+    if (validBaseUrl(baseUrl)) {
+      const key = cleanText(modelInput.apiKey, 2048);
       const record = {
-        id: id,
-        name: cleanText(m.name, 80) || '自定义模型',
-        provider: cleanText(m.provider, 30) || 'custom',
+        id: cleanText(modelInput.id, 80) || ('model-' + Date.now()),
+        name: cleanText(modelInput.name, 80) || '自定义模型',
+        provider: cleanText(modelInput.provider, 30) || 'custom',
         baseUrl: baseUrl.replace(/\/+$/, ''),
-        model: cleanText(m.model, 120)
+        model: cleanText(modelInput.model, 120)
       };
       if (key) Object.assign(record, encodeKey(key));
-      else if (oldModel && oldModel.apiKeyEncrypted) record.apiKeyEncrypted = oldModel.apiKeyEncrypted;
-      models.push(record);
-    });
-    next.models = models;
-    const active = cleanText(input.activeModelId, 80);
-    next.activeModelId = models.some(function (m) { return m.id === active; }) ? active : '';
+      else if (old.model && old.model.apiKeyEncrypted) record.apiKeyEncrypted = old.model.apiKeyEncrypted;
+      next.model = record;
+    } else {
+      next.model = Object.assign({}, old.model);
+    }
+
+    next.vectorStorePath = cleanText(input.vectorStorePath, 1024) || defaultVectorStorePath;
+    next.pk = input.pk === undefined ? normalizePk(old.pk) : normalizePk(input.pk);
     write(next);
     return getPublic();
   }
 
   function getRuntimeModel() {
     const value = read();
-    const model = value.models.find(function (m) { return m.id === value.activeModelId; });
-    if (model) {
+    if (value.model && value.model.baseUrl) {
       return {
-        id: model.id,
-        name: model.name,
-        provider: model.provider,
-        baseUrl: model.baseUrl,
-        model: model.model,
-        apiKey: getCachedKey(model)
+        id: value.model.id,
+        name: value.model.name,
+        provider: value.model.provider,
+        baseUrl: value.model.baseUrl,
+        model: value.model.model,
+        apiKey: getCachedKey(value.model)
       };
     }
 
     // Optional env fallback: allows pre-configuring SenseNova key via system env var
-    // without persisting the secret into settings.json.
     const envKey = cleanText(process.env.sensenova || process.env.SENSENOVA || '', 2048);
     if (envKey) {
       return {

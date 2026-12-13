@@ -22,6 +22,8 @@ const ALLOWED = [
   'capture',    // 魂器捕捉
   'pk',         // 校场 PK
   'pk_config',  // 校场PK局数/AI/追踪配置
+  'pk_test',    // 测试PK（公平约战模式）
+  'pk_test_config', // 测试PK配置
   'sx_config',  // 双相归一玩法（其他 → 现时活动）
   'jchain',     // J 连 / 普工连击
   'fps',        // 帧率

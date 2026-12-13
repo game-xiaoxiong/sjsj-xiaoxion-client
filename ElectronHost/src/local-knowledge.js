@@ -3,14 +3,26 @@
 // Small, dependency-free local vector store. Text is converted to a hashed
 // character n-gram vector (suitable for Chinese prompts); server-authoritative
 // answers are stored with the vector and never leave this directory.
+//
+// 知识库文件命名约定（统一目录下）：
+//   dati-knowledge.json     - 答题器
+//   pk-knowledge.json       - 校场 PK
+//   dungeon-knowledge.json  - 副本/日常
+//   {feature}-knowledge.json - 未来其它功能
 const fs = require('fs');
 const path = require('path');
 const pkBrain = require('./pk-brain');
 
-const FILE_NAME = 'maiyatang-knowledge.json';
 const DIMENSIONS = 384;
 const MAX_RECORDS = 12000;
 const MAX_FILE_BYTES = 24 * 1024 * 1024;
+
+// 标准知识库文件名映射
+const FEATURE_FILES = {
+  quiz: 'dati-knowledge.json',
+  pk: 'pk-knowledge.json',
+  dungeon: 'dungeon-knowledge.json'
+};
 
 function normalize(value) {
   return String(value || '').normalize('NFKC').toLowerCase()
@@ -204,9 +216,7 @@ function safeRecord(record) {
   };
 }
 
-function createLocalKnowledgeStore(directory) {
-  const file = path.join(String(directory || ''), FILE_NAME);
-
+function createKnowledgeStore(file) {
   function readRecords() {
     try {
       const stat = fs.statSync(file);
@@ -222,18 +232,18 @@ function createLocalKnowledgeStore(directory) {
     }
   }
 
-function writeRecords(records) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  let rows = records.slice(-MAX_RECORDS);
-  let value = { version: 1, updatedAt: Date.now(), records: rows };
-  let serialized = JSON.stringify(value);
-  while (rows.length > 0 && Buffer.byteLength(serialized, 'utf8') > MAX_FILE_BYTES) {
-    rows = rows.slice(1);
-    value = { version: 1, updatedAt: Date.now(), records: rows };
-    serialized = JSON.stringify(value);
-  }
-  const temp = file + '.tmp';
-  fs.writeFileSync(temp, serialized, { encoding: 'utf8', mode: 0o600 });
+  function writeRecords(records) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    let rows = records.slice(-MAX_RECORDS);
+    let value = { version: 1, updatedAt: Date.now(), records: rows };
+    let serialized = JSON.stringify(value);
+    while (rows.length > 0 && Buffer.byteLength(serialized, 'utf8') > MAX_FILE_BYTES) {
+      rows = rows.slice(1);
+      value = { version: 1, updatedAt: Date.now(), records: rows };
+      serialized = JSON.stringify(value);
+    }
+    const temp = file + '.tmp';
+    fs.writeFileSync(temp, serialized, { encoding: 'utf8', mode: 0o600 });
     fs.renameSync(temp, file);
     return value.records.length;
   }
@@ -403,7 +413,7 @@ function writeRecords(records) {
     return null;
   }
 
-  // 把随程序发布的武魂/星魂知识库（maiyatang-knowledge.json 的 soul/star_skill 记录）
+  // 把随程序发布的武魂/星魂知识库（*-knowledge.json 的 soul/star_skill 记录）
   // 合并进当前向量库。按 key upsert，不动答题/PK 经验；同一版本只导入一次。
   function importGameData(sourceFile) {
     let data;
@@ -433,7 +443,125 @@ function writeRecords(records) {
     importGameData: importGameData };
 }
 
+// 记录 kind → 知识库功能的路由。
+// 答题/躲猫猫/武魂星魂放答题库；PK 方案与经验放 PK 库。
+function featureForKind(kind) {
+  if (kind === 'pk_profile' || kind === 'pk_memory') return 'pk';
+  if (kind === 'soul' || kind === 'star_skill') return 'pk'; // 武魂/星魂主要供 PK 使用
+  return 'quiz'; // quiz / hide
+}
+
+// 为每个功能创建独立的知识库存储；同时暴露统一门面，
+// 按 kind 自动路由到对应文件（dati-knowledge.json / pk-knowledge.json / ...）。
+function createLocalKnowledgeStore(directory) {
+  const baseDir = String(directory || '');
+  const stores = Object.create(null);
+
+  function getStore(feature) {
+    if (stores[feature]) return stores[feature];
+    const fileName = FEATURE_FILES[feature] || (feature + '-knowledge.json');
+    const file = path.join(baseDir, fileName);
+    stores[feature] = createKnowledgeStore(file);
+    return stores[feature];
+  }
+
+  function featureStoreForKind(kind) {
+    return getStore(featureForKind(kind));
+  }
+
+  // 按 kind 路由的统一接口（保持旧调用方不变）。
+  function search(kind, query, minimumScore) {
+    return featureStoreForKind(kind).search(kind, query, minimumScore);
+  }
+
+  function learn(input) {
+    const kind = input && input.kind;
+    return featureStoreForKind(kind).learn(input);
+  }
+
+  function learnMany(inputs) {
+    const groups = Object.create(null);
+    (Array.isArray(inputs) ? inputs : []).forEach(function (input) {
+      const feature = featureForKind(input && input.kind);
+      (groups[feature] = groups[feature] || []).push(input);
+    });
+    const total = { count: 0, added: 0, replaced: 0, rejected: 0 };
+    Object.keys(groups).forEach(function (feature) {
+      const result = getStore(feature).learnMany(groups[feature]);
+      total.added += result.added;
+      total.replaced += result.replaced;
+      total.rejected += result.rejected;
+      total.count = result.count;
+    });
+    return total;
+  }
+
+  // 武魂/星魂按 key 在各库都可能存在，getSoul 先查 PK 库再查答题库。
+  function getSoul(soulId) {
+    return getStore('pk').getSoul(soulId) || getStore('quiz').getSoul(soulId);
+  }
+
+  function recentPKMemories(profileKey, limit) {
+    return getStore('pk').recentPKMemories(profileKey, limit);
+  }
+
+  function findPKProfile(profileKey) {
+    return getStore('pk').findPKProfile(profileKey);
+  }
+
+  // 汇总状态：避免 soul/star_skill 因导入到多个库而重复计数。
+  function status() {
+    const q = getStore('quiz').status();
+    const p = getStore('pk').status();
+    const d = getStore('dungeon').status();
+    return {
+      count: q.quizCount + q.hideCount + p.pkProfileCount + p.pkMemoryCount + q.soulCount + q.starSkillCount,
+      quizCount: q.quizCount,
+      hideCount: q.hideCount,
+      pkProfileCount: p.pkProfileCount,
+      pkMemoryCount: p.pkMemoryCount,
+      soulCount: q.soulCount,
+      starSkillCount: q.starSkillCount,
+      file: path.join(baseDir, FEATURE_FILES.quiz)
+    };
+  }
+
+  // 把随程序发布的武魂/星魂知识库导入到所有库；返回答题库结果作为主结果。
+  function importGameData(sourceFile) {
+    const results = importGameDataAll(sourceFile);
+    const primary = results.quiz || { imported: false };
+    return Object.assign({}, primary, { features: results });
+  }
+
+  function importGameDataAll(sourceFile) {
+    const results = {};
+    // 武魂/星魂数据只灌入需要它的库：答题库（答题/躲猫猫/查询）与 PK 库。
+    ['quiz', 'pk'].forEach(function (feature) {
+      results[feature] = getStore(feature).importGameData(sourceFile);
+    });
+    return results;
+  }
+
+  return {
+    // 统一门面（按 kind 路由）
+    search: search,
+    learn: learn,
+    learnMany: learnMany,
+    status: status,
+    getSoul: getSoul,
+    recentPKMemories: recentPKMemories,
+    findPKProfile: findPKProfile,
+    importGameData: importGameData,
+    importGameDataAll: importGameDataAll,
+    // 分库访问
+    getStore: getStore,
+    quiz: getStore('quiz'),
+    pk: getStore('pk'),
+    dungeon: getStore('dungeon')
+  };
+}
+
 module.exports = {
   createLocalKnowledgeStore: createLocalKnowledgeStore,
-  _internals: { vectorize: vectorize, cosine: cosine, safeRecord: safeRecord, FILE_NAME: FILE_NAME }
+  _internals: { vectorize: vectorize, cosine: cosine, safeRecord: safeRecord, DIMENSIONS: DIMENSIONS }
 };

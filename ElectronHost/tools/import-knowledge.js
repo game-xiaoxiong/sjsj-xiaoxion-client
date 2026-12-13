@@ -2,14 +2,14 @@
 
 // 把武魂/星魂知识库合并进向量库（只 upsert soul/star_skill，不动答题和 PK 经验）。
 //   node tools/import-knowledge.js [源文件] [向量库目录]
-// 默认：ElectronHost/maiyatang-knowledge.json → ElectronHost/data/vector-db
+// 默认：ElectronHost/data/game-data.json → ElectronHost/data/vector-db
 // 程序启动时也会自动对设置里的向量库目录做同样的导入（同一版本只导入一次）。
 const path = require('path');
 const { createLocalKnowledgeStore } = require('../src/local-knowledge');
 
-const source = path.resolve(process.argv[2] || path.join(__dirname, '..', 'maiyatang-knowledge.json'));
+const source = path.resolve(process.argv[2] || path.join(__dirname, '..', 'data', 'game-data.json'));
 const target = path.resolve(process.argv[3] || path.join(__dirname, '..', 'data', 'vector-db'));
-if (path.join(target, 'maiyatang-knowledge.json') === source) {
+if (path.resolve(target, 'game-data.json') === source) {
   console.error('源文件和目标向量库是同一个文件');
   process.exit(1);
 }

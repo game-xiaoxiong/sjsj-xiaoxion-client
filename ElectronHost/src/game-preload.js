@@ -70,7 +70,8 @@ const SHEETS = [
   {
     id: 'pk', label: 'PK',
     subs: [
-      { id: 'arena', label: '校场PK' }
+      { id: 'arena', label: '校场PK' },
+      { id: 'test', label: '测试PK' }
     ]
   },
   {
@@ -361,6 +362,19 @@ function pkPanelHtml() {
     + '</div>';
 }
 
+// 测试PK 子页设置：使用公平约战模式（创建房间→邀请好友/多开自匹配），适合 AI vs AI、人 vs AI 测试。
+function testPkPanelHtml() {
+  return '<div class="tmrow">'
+    + '<span class="tmhint">PK局数</span>'
+    + '<input id="tpkcount" class="tmctl" type="number" min="1" max="999" value="1" />'
+    + '<label class="tmchk"><input type="checkbox" id="tpkai" />启用AI决策</label>'
+    + '<label class="tmchk"><input type="checkbox" id="tpktrack" checked />追踪敌人</label>'
+    + '<label class="tmchk"><input type="checkbox" id="tpkfair" checked />公平约战模式</label>'
+    + '<div id="tpklog" class="tmlog">未运行</div>'
+    + '<button type="button" class="tmbtn" id="tpkstart">开始测试PK</button>'
+    + '</div>';
+}
+
 // 统一的发送：简单命令传字符串，带配置的传对象
 function sendMenuCmd(data) {
   const gf = document.getElementById('gf');
@@ -411,8 +425,9 @@ function buildMenuBar() {
       + '" data-sub="pk-' + s.id + '">' + s.label + '</button>';
   }).join('');
   const pkSubPanes = pk.subs.map(function (s, i) {
+    const inner = s.id === 'test' ? testPkPanelHtml() : pkPanelHtml();
     return '<div class="msubpane' + (i === 0 ? ' on' : '')
-      + '" data-subpane="pk-' + s.id + '">' + pkPanelHtml() + '</div>';
+      + '" data-subpane="pk-' + s.id + '">' + inner + '</div>';
   }).join('');
   const other = SHEETS[3];
   const otherSubTabs = other.subs.map(function (s, i) {
@@ -502,6 +517,14 @@ function buildMenuBar() {
       const ai = !!(document.getElementById('pkai') && document.getElementById('pkai').checked);
       const track = !!(document.getElementById('pktrack') && document.getElementById('pktrack').checked);
       sendMenuCmd({ cmd: 'pk_config', opts: 'count=' + count + ';ai=' + (ai ? 1 : 0) + ';track=' + (track ? 1 : 0) });
+      return;
+    }
+    if (t.id === 'tpkstart') {
+      const count = Math.max(1, Math.min(999, parseInt((document.getElementById('tpkcount') || {}).value, 10) || 1));
+      const ai = !!(document.getElementById('tpkai') && document.getElementById('tpkai').checked);
+      const track = !!(document.getElementById('tpktrack') && document.getElementById('tpktrack').checked);
+      const fair = !!(document.getElementById('tpkfair') && document.getElementById('tpkfair').checked);
+      sendMenuCmd({ cmd: 'pk_test_config', opts: 'count=' + count + ';ai=' + (ai ? 1 : 0) + ';track=' + (track ? 1 : 0) + ';fair=' + (fair ? 1 : 0) });
       return;
     }
     if (t.id === 'tmstart') {
@@ -685,6 +708,25 @@ function applyMenuState(s) {
       + ' | 局数 ' + rounds + '/' + max + ' | ' + mode + ' | ' + tracking
       + (s.pkdecision ? ' | AI:' + String(s.pkdecision) : '')
       + (lastPKAIStatus ? ' | ' + lastPKAIStatus : '');
+  }
+
+  // 测试PK面板：开始/关闭按钮 + 局数/模式日志
+  const tpkStart = document.getElementById('tpkstart');
+  if (tpkStart) {
+    const running = !!s.tpkrunning;
+    tpkStart.textContent = running ? '停止测试PK' : '开始测试PK';
+    tpkStart.classList.toggle('on', running);
+  }
+  const tpkLog = document.getElementById('tpklog');
+  if (tpkLog) {
+    const rounds = Number(s.tpkrounds) || 0;
+    const max = Number(s.tpkmax) || 1;
+    const mode = s.tpkai ? 'AI模式' : '离线规则';
+    const tracking = s.tpktrack ? '追踪开启' : '追踪关闭';
+    const fair = s.tpkfair ? '公平约战' : '普通模式';
+    tpkLog.textContent = String(s.tpkstatus || (s.tpkrunning ? '运行中' : '未运行'))
+      + ' | 局数 ' + rounds + '/' + max + ' | ' + mode + ' | ' + tracking + ' | ' + fair
+      + (s.tpkdecision ? ' | AI:' + String(s.tpkdecision) : '');
   }
 
   // 天命兽面板：开始/关闭按钮 + 副本次数日志

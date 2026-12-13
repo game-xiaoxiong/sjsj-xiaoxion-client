@@ -284,21 +284,25 @@ function gameOriginAllowed(req) {
   return /^https?:\/\/(sjsj-client\.wanwan4399\.com|sjsj\.4399\.com)$/i.test(origin);
 }
 
-// 随程序发布的武魂/星魂知识库；PK 首次用到某个向量库目录时检查一次是否需要导入
+// 随程序发布的武魂/星魂知识库（种子数据）；PK 首次用到某个向量库目录时检查一次是否需要导入
 // （主进程启动时也会导入一次，这里兜住运行中切换向量库目录的情况）。
-const GAME_DATA_FILE = path.join(__dirname, '..', 'maiyatang-knowledge.json');
+// 注意：这是随程序发布的种子文件，不是运行时向量库（运行时库为 dati-knowledge.json / pk-knowledge.json）。
+const GAME_DATA_FILE = path.join(__dirname, '..', 'data', 'game-data.json');
 const seededStores = new Set();
 
 function getKnowledgeStore(settings, options, withGameData) {
-  const dir = settings && settings.answerer && String(settings.answerer.vectorStorePath || '').trim();
+  const dir = settings && String(settings.vectorStorePath || '').trim();
   if (!dir) throw new Error('向量库目录未配置');
   const store = createLocalKnowledgeStore(dir);
   const sourceFile = options && options.gameDataFile || GAME_DATA_FILE;
   if (withGameData && !seededStores.has(dir + '|' + sourceFile)) {
     seededStores.add(dir + '|' + sourceFile);
     try {
-      const result = store.importGameData(sourceFile);
-      if (result.imported || result.error) agentLog(options, 'knowledge.game-data', result);
+      // 使用新的 importGameDataAll 方法导入到所有知识库
+      const results = store.importGameDataAll(sourceFile);
+      for (const [feature, result] of Object.entries(results)) {
+        if (result.imported || result.error) agentLog(options, 'knowledge.game-data', { feature: feature, ...result });
+      }
     } catch (error) {
       agentLog(options, 'knowledge.game-data', { imported: false, error: String(error.message || error) });
     }
@@ -307,17 +311,15 @@ function getKnowledgeStore(settings, options, withGameData) {
 }
 
 function sessionPayload(port, settings) {
-  const selected = settings && Array.isArray(settings.models)
-    ? settings.models.find(function (item) { return item.id === settings.activeModelId; })
-    : null;
+  const model = settings && settings.model ? settings.model : null;
   return {
     ok: true,
     service: 'maiyatang-game-session',
     port: Number(port) || 0,
     agents: { pk: true, quiz: true, dungeon: true },
-    answerer: { aiAssist: !!(settings.answerer && settings.answerer.aiAssist) },
-    model: selected ? {
-      id: selected.id, name: selected.name, provider: selected.provider, model: selected.model
+    answerer: { aiAssist: true }, // AI assist is always enabled if model is configured
+    model: model && model.baseUrl ? {
+      id: model.id, name: model.name, provider: model.provider, model: model.model
     } : null
   };
 }
@@ -387,9 +389,11 @@ function resolveKnowledge(input, settings, modelProvider, options) {
   agentLog(options, 'knowledge.local-miss', {
     requestId: requestId, kind: kind, recordCount: store.status().count
   });
-  if (kind === 'quiz' && !(settings.answerer && settings.answerer.aiAssist)) {
+  // 新结构：检查是否配置了模型
+  const modelConfig = settings && settings.model ? settings.model : null;
+  if (kind === 'quiz' && (!modelConfig || !modelConfig.baseUrl)) {
     agentLog(options, 'knowledge.ai-disabled', { requestId: requestId, kind: kind });
-    return Promise.resolve({ status: 200, body: { ok: false, requestId: requestId, source: 'none', error: 'AI 辅助答题已关闭' } });
+    return Promise.resolve({ status: 200, body: { ok: false, requestId: requestId, source: 'none', error: '尚未配置 AI 模型' } });
   }
   // Resolve credentials only after local search misses and an AI call is needed.
   const model = typeof modelProvider === 'function' ? modelProvider() : modelProvider;
