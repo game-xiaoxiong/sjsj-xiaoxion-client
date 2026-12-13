@@ -8,6 +8,6 @@ set JAVA=E:\path\jre8\bin\java.exe
     "-source-path+=V:\labubu\game\sjsj-xiaoxion-client\ElectronHost\src\util" ^
     "-output=V:\labubu\game\sjsj-xiaoxion-client\ElectronHost\src\hook\dist\hook.swf" ^
     -swf-version=11 "-external-library-path+=%PLAYERGLOBAL%" ^
-    -debug=false -optimize=true -locale=en_US -includes+=mythkF5 -includes+=mythkF9 -includes+=JChainFilter -includes+=AttackRate -includes+=ShuangXiangAuto ^
+    -debug=false -optimize=true -locale=en_US -includes+=mythkF5 -includes+=mythkF9 -includes+=JChainFilter -includes+=AttackRate -includes+=ShuangXiangAuto -includes+=SoulUpgradeAuto ^
     "V:\labubu\game\sjsj-xiaoxion-client\ElectronHost\src\hook\Hook.as" > "V:\labubu\game\sjsj-xiaoxion-client\ElectronHost\src\hook\mxmlc-out.txt" 2>&1
 echo exit=%errorlevel%

@@ -78,7 +78,7 @@ const SHEETS = [
     id: 'other', label: '其他',
     subs: [
       { id: 'current', label: '现时活动' },   // 自定义控件面板，见 currentPanelHtml()
-      { id: 'tests', label: '其他功能', items: ['bonfire_test', 'catchcat_test'] }
+      { id: 'tests', label: '其他功能', items: ['bonfire_test', 'catchcat_test', 'soul_upgrade'] }
     ]
   }
 ];
@@ -90,7 +90,8 @@ const BTN = {
   campaign:   { label: '城池征战', state: 'campaign' },
   pk:         { label: '校场PK',  state: 'pk' },
   bonfire_test: { label: '煮酒答题', onText: '停止煮酒答题', state: 'bonfiretest' },
-  catchcat_test: { label: '躲猫猫', onText: '停止躲猫猫', state: 'catchcattest' }
+  catchcat_test: { label: '躲猫猫', onText: '停止躲猫猫', state: 'catchcattest' },
+  soul_upgrade: { label: '一键升级出战武魂', onText: '停止升级', state: 'soulupgrade' }
 };
 
 function btnHtml(cmd) {
@@ -691,7 +692,10 @@ function applyMenuState(s) {
       + (s.dailystage === 'ACT' ? ' | ' + formatDailyDiagnostic(s) : '');
   }
   const otherStatus = document.getElementById('otherstatus');
-  if (otherStatus) otherStatus.textContent = formatDailyDiagnostic(s);
+  if (otherStatus) {
+    const up = (s.soulupstatus && s.soulupstatus !== '未运行') ? ' · 升级：' + s.soulupstatus : '';
+    otherStatus.textContent = formatDailyDiagnostic(s) + up;
+  }
   const pkStart = document.getElementById('pkstart');
   if (pkStart) {
     const running = !!s.pkrunning;

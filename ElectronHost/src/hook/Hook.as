@@ -80,6 +80,7 @@ package
         private var _jChainTick:int = -1;
         private var _attackRate:AttackRate;
         private var _sx:ShuangXiangAuto;
+        private var _soulUp:SoulUpgradeAuto;
 
         public function Hook()
         {
@@ -250,6 +251,9 @@ package
             a.push("sxgoal=" + (_sx ? _sx.curGoal : 40));
             a.push("sxpass=" + (_sx ? _sx.curPass : 0));
             a.push("sxstatus=" + (_sx ? _sx.statusText : "未运行"));
+            // 一键升级出战武魂（其他 → 其他功能）
+            a.push("soulupgrade=" + ((_soulUp && _soulUp.running) ? 1 : 0));
+            a.push("soulupstatus=" + (_soulUp ? _soulUp.statusText : "未运行"));
             return a.join("|");
         }
 
@@ -786,6 +790,10 @@ package
                     break;
                 case "shuangxiang":
                     sxToggleFromMenu(); break;
+                case "soul_upgrade":
+                    logLine("[菜单] 一键升级出战武魂（" + ((_soulUp && _soulUp.running) ? "停止" : "启动") + "）");
+                    if (!_soulUp || !_soulUp.running) stopOtherScripts("soul_upgrade");
+                    ensureSoulUp().toggle(); break;
                 case "star":
                     logLine("[菜单] 刷星魂石（" + (_starOn ? "停止" : "启动") + "）");
                     if (!_starOn) stopOtherScripts("star");
@@ -821,6 +829,7 @@ package
             if (next != "capture" && _mythk && _mythk.capturing) _mythk.stopCapture("切换脚本");
             if (next != "pk" && next != "pk_test" && _pk && _pk.running) _pk.stop("切换脚本");
             if (next != "shuangxiang" && _sx && _sx.running) _sx.stop("切换脚本");
+            if (next != "soul_upgrade" && _soulUp && _soulUp.running) _soulUp.stop("切换脚本");
         }
 
         private function ensureMythk():mythkF5
@@ -848,6 +857,12 @@ package
         {
             if (!_sx) _sx = new ShuangXiangAuto(def, logLine, stage);
             return _sx;
+        }
+
+        private function ensureSoulUp():SoulUpgradeAuto
+        {
+            if (!_soulUp) _soulUp = new SoulUpgradeAuto(def, logLine, stage);
+            return _soulUp;
         }
 
         // ===== J连段辅助（常驻、按住攻击键生效；挂机运行时自动暂停） =====

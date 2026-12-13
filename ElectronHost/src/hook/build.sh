@@ -36,6 +36,7 @@ mkdir -p dist
   -optimize=true \
   -includes+=mythkF5 \
   -includes+=mythkF9 \
+  -includes+=SoulUpgradeAuto \
   Hook.as
 
 echo "built: $(pwd)/dist/hook.swf ($(wc -c < dist/hook.swf | tr -d ' ') bytes)"
