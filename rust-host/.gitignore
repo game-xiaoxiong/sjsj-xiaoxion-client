@@ -1,0 +1,8 @@
+# Rust
+target/
+
+# Tauri
+gen/
+
+# 本地运行产物
+*.log

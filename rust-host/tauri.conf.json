@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "小熊酱登录器",
+  "version": "2.0.0",
+  "identifier": "com.maiyatang.sjsj",
+  "build": {
+    "beforeBuildCommand": "",
+    "beforeDevCommand": "",
+    "devUrl": "http://localhost:1420",
+    "frontendDist": "web"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "dmg"],
+    "category": "Game",
+    "shortDescription": "4399 神将世界登录启动器",
+    "longDescription": "4399《神将世界》Flash 游戏登录启动器（Rust + Tauri + Ruffle，系统 WKWebView）",
+    "icon": ["icons/icon.png", "icons/icon.icns"]
+  }
+}

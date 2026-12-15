@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>小熊酱 - 登录</title>
+  <link rel="stylesheet" href="login.css">
+</head>
+<body>
+  <div class="page">
+    <header>
+      <div class="topbar">
+        <h1>小熊酱登录器</h1>
+        <nav class="top-menu">
+          <button class="btn-ghost" id="settingsBtn" title="基础设置、AI 模型与向量知识库">设置</button>
+          <button class="btn-ghost" id="trayBtn" title="最小化到系统托盘，右击托盘图标可选号登录；已开的账号再点一次则隐藏/显示其窗口">最小化托盘</button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="panel left">
+        <div class="panel-title">已保存账号</div>
+        <div class="hint">点击账号 = 立即登录 · ▲▼ 调整顺序 · ✎ 编辑</div>
+        <div class="account-list" id="accountList"></div>
+        <button class="btn-gold" id="addBtn">＋ 添加账号</button>
+      </section>
+
+      <section class="panel right">
+        <div class="form">
+          <div class="form-title">添加 / 编辑账号</div>
+          <div class="field-label">账号</div>
+          <input type="text" id="userField" placeholder="4399 账号">
+          <div class="field-label" id="passLabel">密码</div>
+          <input type="password" id="passField" placeholder="密码">
+          <button class="btn-gold login" id="loginBtn">登录</button>
+          <div class="message" id="message"></div>
+          <div class="window-count" id="windowCount"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 添加/编辑账号 -->
+  <div class="modal-mask hidden" id="addModal">
+    <div class="modal">
+      <div class="modal-title" id="addModalTitle">添加账号</div>
+      <div class="modal-sub" id="addModalSub">保存多个账号，方便多开登录</div>
+      <input type="text" id="modalUser" placeholder="账号">
+      <input type="password" id="modalPass" placeholder="密码">
+      <input type="text" id="modalNote" placeholder="备注（可选）">
+      <div class="modal-actions">
+        <button class="btn-gold small" id="modalSave">保存</button>
+        <button class="btn-ghost small" id="modalCancel">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 删除确认 -->
+  <div class="modal-mask hidden" id="confirmModal">
+    <div class="modal">
+      <div class="modal-title">确认删除</div>
+      <div class="modal-sub" id="confirmText">确定删除吗？</div>
+      <div class="modal-actions">
+        <button class="btn-danger small" id="confirmYes">删除</button>
+        <button class="btn-ghost small" id="confirmNo">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 验证码 -->
+  <div class="modal-mask hidden" id="captchaModal">
+    <div class="modal">
+      <div class="modal-title">输入验证码</div>
+      <div class="modal-sub">4399 要求验证码验证</div>
+      <img class="captcha-img" id="captchaImg" alt="验证码" />
+      <div class="captcha-row">
+        <input type="text" id="captchaInput" placeholder="验证码" autocomplete="off">
+        <button class="btn-ghost small" id="captchaRefreshBtn">换一张</button>
+      </div>
+      <div class="captcha-err" id="captchaErr"></div>
+      <div class="modal-actions">
+        <button class="btn-gold small" id="captchaOk">确定</button>
+        <button class="btn-ghost small" id="captchaCancel">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 设置 -->
+  <div class="modal-mask hidden" id="settingsModal">
+    <div class="settings-modal">
+      <div class="settings-head">
+        <div>
+          <div class="settings-title">设置</div>
+          <div class="settings-sub">基础设置、AI 模型与向量知识库</div>
+        </div>
+        <button class="settings-close" id="settingsClose" aria-label="关闭">×</button>
+      </div>
+
+      <div class="settings-body">
+        <div class="settings-nav">
+          <button class="settings-tab on" data-settings-tab="general">基础设置</button>
+          <button class="settings-tab" data-settings-tab="model">AI 模型</button>
+          <button class="settings-tab" data-settings-tab="pk">校场 PK</button>
+        </div>
+
+        <div class="settings-content">
+          <!-- 基础设置 -->
+          <div class="settings-pane on" data-settings-pane="general">
+            <h2>基础设置</h2>
+            <div class="setting-label">界面主题</div>
+            <div class="theme-options">
+              <label class="theme-card">
+                <input type="radio" name="theme" value="current" checked>
+                <span class="theme-swatch theme-current"></span>
+                <span><b>经典</b><small>深色金边</small></span>
+              </label>
+              <label class="theme-card">
+                <input type="radio" name="theme" value="fresh">
+                <span class="theme-swatch theme-fresh"></span>
+                <span><b>清新</b><small>浅色青绿</small></span>
+              </label>
+            </div>
+            <div id="sessionPort" class="setting-help"></div>
+          </div>
+
+          <!-- AI 模型（单一配置） -->
+          <div class="settings-pane" data-settings-pane="model">
+            <h2>AI 模型</h2>
+            <div class="model-presets">
+              <button class="btn-ghost" type="button" data-model-preset="sensenova">日日新 SenseNova</button>
+              <button class="btn-ghost" type="button" data-model-preset="openai">OpenAI</button>
+              <button class="btn-ghost" type="button" data-model-preset="deepseek">DeepSeek</button>
+              <button class="btn-ghost" type="button" data-model-preset="custom">清空为自定义</button>
+            </div>
+
+            <input type="hidden" id="modelId">
+            <input type="hidden" id="modelName">
+            <input type="hidden" id="modelProvider" value="custom">
+
+            <div class="setting-label">API 地址 <span class="required">*</span></div>
+            <input class="set-input" type="text" id="modelBaseUrl" placeholder="https://token.sensenova.cn/v1">
+
+            <div class="setting-label">模型 ID <span class="required">*</span></div>
+            <input class="set-input" type="text" id="modelModelId" placeholder="sensenova-6.8-flash">
+
+            <div class="setting-label">API Key <span class="required">*</span></div>
+            <input class="set-input" type="password" id="modelApiKey" autocomplete="new-password" placeholder="粘贴 API Key（可选）">
+            <div class="setting-help">密钥使用系统加密存储（Windows DPAPI / macOS Keychain / Linux libsecret），不会回显。</div>
+
+            <hr class="set-sep">
+
+            <div class="setting-label">向量知识库目录 <span class="required">*</span></div>
+            <div class="path-row">
+              <input type="text" id="vectorPath" placeholder="例如：V:\labubu\game\sjsj-xiaoxion-client\ElectronHost\data\vector-db">
+              <button class="btn-ghost" id="vectorBrowse" type="button">浏览…</button>
+              <button class="btn-ghost" id="vectorClear" type="button">清空</button>
+            </div>
+            <div class="setting-help">所有 AI 功能共用此目录。文件命名约定：<br>
+              <code>dati-knowledge.json</code>（答题器）、<code>pk-knowledge.json</code>（PK）、<code>dungeon-knowledge.json</code>（副本）……
+            </div>
+          </div>
+
+          <!-- 校场 PK -->
+          <div class="settings-pane" data-settings-pane="pk">
+            <h2>校场 PK</h2>
+            <label class="setting-toggle">
+              <input type="checkbox" id="pkEnabled" checked> 启用实时指挥
+            </label>
+            <div class="setting-help">战斗中自动发送技能指令（需在游戏内开启“校场助手”）。</div>
+
+            <div class="setting-label">指挥频率模式</div>
+            <select class="set-input" id="pkRateMode">
+              <option value="auto">自动（根据实测延迟自适应）</option>
+              <option value="hz2">2 Hz（每秒 2 次）</option>
+              <option value="hz1">1 Hz（每秒 1 次）</option>
+              <option value="event">仅事件驱动（回合切换/技能就绪）</option>
+            </select>
+
+            <div class="setting-label">最小事件间隔（毫秒）</div>
+            <input class="set-input" type="number" id="pkInterval" min="100" max="2000" step="50" value="250">
+            <div class="setting-help">rateMode=auto/hz2/hz1 时生效；event 模式忽略此值。</div>
+
+            <label class="setting-toggle">
+              <input type="checkbox" id="pkReplay" checked> 录制对战回放
+            </label>
+            <div class="setting-help">回放保存至 <code>ElectronHost/data/pk-replay/</code>，用于后续 BC 训练。</div>
+
+            <div class="setting-label">策略来源</div>
+            <select class="set-input" id="pkPolicyMode">
+              <option value="rule">规则启发式（内置）</option>
+              <option value="bc">行为克隆（需训练模型）</option>
+              <option value="hybrid">混合（规则 + BC）</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-foot">
+        <span id="settingsSaveState" class="settings-save-state"></span>
+        <div class="settings-foot-actions">
+          <button class="btn-gold small" id="settingsSave">保存设置</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="login-settings.js"></script>
+  <script src="login.js"></script>
+</body>
+</html>

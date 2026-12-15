@@ -1,0 +1,62 @@
+[package]
+name = "maiyatang-rust"
+version = "2.0.0"
+description = "4399《神将世界》登录启动器（macOS / Rust + Tauri + Ruffle）"
+authors = ["maiyatang"]
+edition = "2021"
+license = "MIT"
+
+# 打包优化：体积优先（lto + strip + opt-level z），把最终二进制压到 ~10MB 级别。
+# 对比 Electron 11（Chromium 87 + Flash PPAPI，~250MB）能省一个数量级。
+[profile.release]
+opt-level = "z"          # 以体积为最优先
+lto = true               # 链接时优化，去掉未用代码
+codegen-units = 1        # 单 CGU，进一步压体积
+panic = "abort"          # 无 unwind 表
+strip = true             # 去除符号表
+incremental = false
+overflow-checks = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# --- Tauri 2.x（macOS 用系统 WKWebView，不打包任何浏览器内核） ---
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-shell = "2"
+tauri-plugin-dialog = "2"
+
+# --- 序列化 ---
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# --- 4399 ptlogin 登录（HTTP + 表单） ---
+# rustls-tls：不依赖系统 OpenSSL，macOS 与 Linux 同一套二进制
+reqwest = { version = "0.12", default-features = false, features = [
+  "json",
+  "rustls-tls",
+  "cookies",
+  "gzip",
+  "brotli",
+  "deflate",
+] }
+
+# --- OpenSSL "Salted__" AES-256-CBC（EVP_BytesToKey + MD5），4399 ptlogin 密码加密 ---
+aes = "0.8"
+cbc = { version = "0.1", features = ["alloc"] }
+cipher = "0.4"
+md-5 = "0.10"
+base64 = "0.22"
+rand = "0.9"
+
+# --- 本地 SWF 资源代理（透传 + hook 注入 + SWF 缓存 + CONNECT 隧道） ---
+tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "time", "sync", "macros"] }
+httparse = "1"
+http-body-util = "0.1"
+bytes = "1"
+
+# --- 通用 ---
+anyhow = "1"
+dirs = "6"
+log = "0.4"
+env_logger = "0.11"

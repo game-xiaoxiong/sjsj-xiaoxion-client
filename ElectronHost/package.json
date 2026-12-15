@@ -12,14 +12,10 @@
     "smoke": "electron . --smoke",
     "login-smoke": "electron . --login-smoke",
     "dist": "powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1",
-    "dist-plain": "powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -NoEncrypt",
-    "obfuscate": "node obfuscate.js",
-    "restore": "node obfuscate.js --restore",
     "test:pk:ai": "python -m pk_ai.pk_curriculum && python -m pk_ai.pk_sim --selftest && python -m pk_ai.pk_bc --selftest && python -m pk_ai.pk_ppo --selftest"
   },
   "devDependencies": {
     "@electron/packager": "^18.4.4",
-    "electron": "11.5.0",
-    "javascript-obfuscator": "^5.9.0"
+    "electron": "11.5.0"
   }
 }

@@ -1,10 +1,9 @@
 ﻿# 打包《小熊酱登录器》（仓库根目录入口，转发到 ElectronHost\build.ps1）
 # 用法:
-#   .\build.ps1                         # 产物 -> ElectronHost\build\（默认混淆+asar）
+#   .\build.ps1                         # 产物 -> ElectronHost\build\（源码明文随包，不混淆不 asar）
 #   .\build.ps1 -BuildFolder build-2    # 换个输出目录（不覆盖 build\）
 #   .\build.ps1 -KeepOpen               # 结束停在窗口（双击 build.bat 看日志用）
 #   .\build.ps1 -SkipHook               # 跳过 Hook.as 编译，复用已有 hook.swf
-#   .\build.ps1 -NoEncrypt              # 跳过 JS 混淆（开发调试用）
 # 产物:
 #   ElectronHost\build\小熊酱登录器-win32-ia32\小熊酱登录器.exe
 #   ElectronHost\build\小熊酱登录器-Chromium87-Windows.zip（并复制到仓库根目录）
@@ -13,7 +12,6 @@ param(
   [string]$BuildFolder = 'build',
 
   [switch]$SkipHook,
-  [switch]$NoEncrypt,
   [switch]$KeepOpen
 )
 
@@ -75,7 +73,6 @@ Step ("打包到 ElectronHost\$BuildFolder （转发 ElectronHost\build.ps1）")
 $InnerArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $Build,
                 '-BuildFolder', $BuildFolder)
 if ($SkipHook) { $InnerArgs += '-SkipHook' }
-if ($NoEncrypt) { $InnerArgs += '-NoEncrypt' }
 & powershell.exe @InnerArgs
 if ($LASTEXITCODE -ne 0) { Fail "打包失败（ElectronHost\build.ps1 退出码 $LASTEXITCODE）" }
 
@@ -88,11 +85,11 @@ if (-not $AppRoot) { Fail "产物缺失: 未找到 $OutDir\$AppName-win32-*" }
 $Exe = Join-Path $AppRoot.FullName "$AppName.exe"
 if (-not (Test-Path -LiteralPath $Exe)) { Fail "产物缺失: $Exe" }
 
-# 运行时必需文件是否真进了包（asar 打包后源码在 resources\app.asar 内）
-$AsarFile = Join-Path $AppRoot.FullName 'resources\app.asar'
-if (-not (Test-Path -LiteralPath $AsarFile)) { Fail "包内缺失: resources\app.asar" }
-$AsarKB = [Math]::Round((Get-Item -LiteralPath $AsarFile).Length / 1KB, 1)
-Step ("asar 打包就绪: app.asar ($AsarKB KB)")
+# 运行时必需文件是否真进了包（源码以 resources\app 普通目录随包）
+$AppSrc = Join-Path $AppRoot.FullName 'resources\app'
+if (-not (Test-Path -LiteralPath (Join-Path $AppSrc 'package.json'))) { Fail "包内缺失: resources\app\package.json" }
+if (-not (Test-Path -LiteralPath (Join-Path $AppSrc 'src\main.js'))) { Fail "包内缺失: resources\app\src\main.js" }
+Step ("App 源码目录就绪: resources\app（明文随包，不混淆不 asar）")
 
 foreach ($Rel in @('resources\flash\pepflashplayer.dll',
                    'resources\flash\manifest.json')) {

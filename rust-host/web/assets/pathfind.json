@@ -1,0 +1,19 @@
+{
+  "default": {
+    "xMin": 100,
+    "xMax": 220,
+    "yMin": 55,
+    "yMax": 105,
+    "castX": 150,
+    "castYMin": 50,
+    "castYMax": 115,
+    "posWaitMs": 1200,
+    "stuckMs": 3000,
+    "unstickMs": 900,
+    "jumpUnstick": false
+  },
+  "maps": {
+    "31000": {},
+    "31001": {}
+  }
+}

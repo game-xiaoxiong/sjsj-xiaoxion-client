@@ -1,16 +1,13 @@
 ﻿# Build 小熊酱登录器 (Electron 11 / Chromium 87) Windows ia32 目录 + zip
 # 用法: .\build.ps1   或   npm run dist
-# 默认启用源码混淆 + asar 打包；-NoEncrypt 跳过混淆（开发调试用）。
+# 源码不混淆不加密，以 resources/app 普通目录形式随包（轻量、可直接查看/修改）。
 param(
   [ValidatePattern('^build(?:-[a-zA-Z0-9_-]+)?$')]
   [string]$BuildFolder = 'build',
 
   # 跳过 Hook.as 重编译，直接用 src/hook/dist/hook.swf 现有产物打包。
   # Hook.as 没改时可用，省掉 mxmlc 编译；改过 Hook.as 时必须编译（否则包内 hook 是旧的）。
-  [switch]$SkipHook,
-
-  # 跳过 JS 源码混淆（开发调试用，发布版务必混淆）。
-  [switch]$NoEncrypt
+  [switch]$SkipHook
 )
 
 $ErrorActionPreference = 'Stop'
@@ -42,17 +39,7 @@ if (-not (Test-Path (Join-Path $ScriptDir 'resources\flash\pepflashplayer.dll'))
   Write-Warning '未找到 Flash 插件 resources\flash\pepflashplayer.dll —— 应用仍会构建，但游戏画面无法显示'
 }
 
-# --- 源码混淆（asar 前置保护） -----------------------------------------------
-
-$Obfuscated = $false
-if ($NoEncrypt) {
-  Write-Host '==> Skipping JS obfuscation (-NoEncrypt)'
-} else {
-  Write-Host '==> Obfuscating JS sources (javascript-obfuscator)...'
-  node (Join-Path $ScriptDir 'obfuscate.js')
-  if ($LASTEXITCODE -ne 0) { throw 'JS obfuscation failed' }
-  $Obfuscated = $true
-}
+# --- 打包（源码明文随包，不混淆、不 asar） -----------------------------------
 
 try {
   # Compile the current ActionScript before packaging; the proxy loads
@@ -80,7 +67,6 @@ try {
   $packagerArgs = @(
     'electron-packager', '.', $AppName,
     '--platform=win32', "--arch=$Arch", "--out=$BuildDir", '--overwrite',
-    '--asar',                                   # asar 打包 app 源码，混淆后难以提取
     "--app-version=$Version",
     "--icon=$(Join-Path $RootDir 'icon.ico')",
     '--extra-resource=resources/flash',
@@ -90,7 +76,6 @@ try {
     '--ignore=^/build$',
     '--ignore=/build-',
     '--ignore=^/vercheck\.js$',
-    '--ignore=^/obfuscate\.js$',
     '--ignore=^/tools$'
   )
   & npx @packagerArgs
@@ -103,21 +88,22 @@ try {
   $Exe = Join-Path $AppDir.FullName "$AppName.exe"
   if (-not (Test-Path $Exe)) { throw "打包失败: 未找到 $Exe" }
 
-  # 校验包内必需文件（asar 打包后源码在 resources\app.asar 内）
-  $AsarPath = Join-Path $AppDir.FullName "resources\app.asar"
-  if (-not (Test-Path -LiteralPath $AsarPath)) {
-    throw "打包失败: 未找到 $AsarPath（asar 未启用？）"
+  # 校验包内必需文件（源码以 resources\app 普通目录随包）
+  $AppSrc = Join-Path $AppDir.FullName "resources\app"
+  if (-not (Test-Path -LiteralPath (Join-Path $AppSrc 'package.json'))) {
+    throw "打包失败: 未找到 $AppSrc\package.json"
   }
-  $AsarSize = [Math]::Round((Get-Item -LiteralPath $AsarPath).Length / 1KB, 1)
-  Write-Host "Asar:  $AsarPath ($AsarSize KB)"
+  if (-not (Test-Path -LiteralPath (Join-Path $AppSrc 'src\main.js'))) {
+    throw "打包失败: 未找到 $AppSrc\src\main.js"
+  }
+  Write-Host "App 源码目录: $AppSrc"
 
-  # 校验 Hook SWF（asar 内，用 asar extract-file 验证）
-  $PackagedHook = Join-Path $ScriptDir 'src\hook\dist\hook.swf'
-  $SourceHook = Join-Path $ScriptDir 'src\hook\Hook.as'
-  if (Test-Path -LiteralPath $SourceHook) {
-    # asar 内文件无法直接校验，仅确认 asar 存在即可
-    Write-Host 'Hook SWF 已包含在 app.asar 内'
+  # 校验 Hook SWF 已进包
+  $PackagedHook = Join-Path $AppSrc 'src\hook\dist\hook.swf'
+  if (-not (Test-Path -LiteralPath $PackagedHook)) {
+    throw "打包失败: 未找到 $PackagedHook"
   }
+  Write-Host "Verified: $PackagedHook"
 
   foreach ($FlashFile in @('pepflashplayer.dll', 'manifest.json')) {
     $SourceFile = Join-Path $ScriptDir "resources\flash\$FlashFile"
@@ -151,11 +137,7 @@ try {
   Write-Host "Zip:   $ZipPath"
   Write-Host "Zip:   $RootZip"
   Write-Host "Run:   `"$Exe`""
-} finally {
-  # 恢复原始源码（无论成功还是失败）
-  if ($Obfuscated) {
-    Write-Host '==> Restoring original JS sources...'
-    node (Join-Path $ScriptDir 'obfuscate.js') --restore
-    if ($LASTEXITCODE -ne 0) { Write-Warning 'JS source restore failed' }
-  }
+} catch {
+  # 打包失败原样抛出（无加密/恢复逻辑）
+  throw
 }
