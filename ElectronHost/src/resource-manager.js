@@ -116,8 +116,45 @@ async function loadManifest() {
   return emptyManifest();
 }
 
+// 2026-12-15 网络波动修复：原 saveSync 是 writeFileSync + JSON.stringify，同步
+// 阻塞主进程事件循环——多开时 6 个游戏窗口的实时包转发与本文件写入排在同一个
+// 事件循环上，阻塞瞬间所有窗口一起抖。运行期改防抖异步写（300ms 合并多次变更）；
+// 退出路径的 saveSync()（main.js before-quit）保留同步落盘兜底。
+//
+// 自愈性：即使退出瞬间与在途异步写竞争导致清单损坏/丢最后一拍，loadManifest
+// 解析失败会回退空清单，scanStore 会按磁盘上的真实文件重建条目，不影响使用。
+const SAVE_DEBOUNCE_MS = 300;
+let saveTimer = null;
+let saveWriting = false;  // 是否有异步写在途
+let saveQueued = false;   // 在途写期间又要求保存 → 写完后补一次
+
+function writeManifestAsync() {
+  if (!manifestFile || !manifest) return;
+  let data;
+  try { data = JSON.stringify(manifest, null, 1); } catch (e) { return; }
+  const file = manifestFile;
+  saveWriting = true;
+  fs.promises.writeFile(file, data).then(saveDone, saveDone);
+  function saveDone() {
+    saveWriting = false;
+    if (saveQueued) { saveQueued = false; writeManifestAsync(); }
+  }
+}
+
+function saveDebounced() {
+  if (!manifestFile || !manifest) return;
+  if (saveWriting) { saveQueued = true; return; } // 在途写完成后会用最新 manifest 补写
+  if (saveTimer !== null) return;
+  saveTimer = setTimeout(function () {
+    saveTimer = null;
+    writeManifestAsync();
+  }, SAVE_DEBOUNCE_MS);
+}
+
 function saveSync() {
   if (!manifestFile || !manifest) return;
+  if (saveTimer !== null) { clearTimeout(saveTimer); saveTimer = null; }
+  saveQueued = false;
   try {
     fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 1));
   } catch (e) { /* ignore */ }
@@ -513,13 +550,13 @@ async function refresh(opts) {
       failed: summary.failed,
       resVersion: info.resVersion
     };
-    saveSync();
+    saveDebounced();
     log('refresh done: ' + JSON.stringify(manifest.lastRefresh));
     return summary;
   } catch (e) {
     summary.error = e.message;
     manifest.lastRefresh = { at: Date.now(), reason: reason, ok: false, error: e.message };
-    saveSync();
+    saveDebounced();
     log('refresh failed: ' + e.message);
     return summary;
   } finally {
@@ -536,7 +573,7 @@ async function maybeWeeklyRefresh() {
   const today = ymd(d);
   if (manifest.lastThursday === today) return null;
   manifest.lastThursday = today; // 记在刷新开始前：今天只触发一次
-  saveSync();
+  saveDebounced();
   log('thursday auto refresh triggered');
   return refresh({ reason: 'thursday' });
 }

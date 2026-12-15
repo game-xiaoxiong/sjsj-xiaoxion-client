@@ -3,7 +3,7 @@
 const { BrowserWindow, screen } = require('electron');
 const logger = require('./logger');
 const accounts = require('./accounts');
-const swfProxy = require('./swf-proxy');
+const swfProxy = require('./proxy-host'); // 代理在独立子进程，这里只读端口
 
 // Same check URL as GameWindowController.swift — 4399 validates the ptlogin
 // cookie and redirects into game.html.
