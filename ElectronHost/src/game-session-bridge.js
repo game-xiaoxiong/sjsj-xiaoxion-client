@@ -288,6 +288,7 @@ function gameOriginAllowed(req) {
 // （主进程启动时也会导入一次，这里兜住运行中切换向量库目录的情况）。
 // 注意：这是随程序发布的种子文件，不是运行时向量库（运行时库为 dati-knowledge.json / pk-knowledge.json）。
 const GAME_DATA_FILE = path.join(__dirname, '..', 'data', 'game-data.json');
+const BUNDLED_KNOWLEDGE_DIR = path.join(__dirname, '..', 'data', 'vector-db');
 const seededStores = new Set();
 
 function getKnowledgeStore(settings, options, withGameData) {
@@ -378,7 +379,14 @@ function resolveKnowledge(input, settings, modelProvider, options) {
     });
     return Promise.resolve({ status: 500, body: { ok: false, requestId: requestId, error: error.message } });
   }
-  const local = store.search(kind, query);
+  let local = store.search(kind, query);
+  // 发行包内的只读知识库兜底：本地向量库没有对应记录时仍可离线答题。
+  if (!local) {
+    try {
+      const bundledStore = createLocalKnowledgeStore(options && options.bundledKnowledgeDir || BUNDLED_KNOWLEDGE_DIR);
+      local = bundledStore.search(kind, query);
+    } catch (_) { /* bundled seed is optional in development */ }
+  }
   if (local) {
     agentLog(options, 'knowledge.local-hit', {
       requestId: requestId, kind: kind, score: local.score,
@@ -389,12 +397,6 @@ function resolveKnowledge(input, settings, modelProvider, options) {
   agentLog(options, 'knowledge.local-miss', {
     requestId: requestId, kind: kind, recordCount: store.status().count
   });
-  // 新结构：检查是否配置了模型
-  const modelConfig = settings && settings.model ? settings.model : null;
-  if (kind === 'quiz' && (!modelConfig || !modelConfig.baseUrl)) {
-    agentLog(options, 'knowledge.ai-disabled', { requestId: requestId, kind: kind });
-    return Promise.resolve({ status: 200, body: { ok: false, requestId: requestId, source: 'none', error: '尚未配置 AI 模型' } });
-  }
   // Resolve credentials only after local search misses and an AI call is needed.
   const model = typeof modelProvider === 'function' ? modelProvider() : modelProvider;
   if (!model || !model.model || !model.baseUrl) {

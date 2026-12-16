@@ -45,6 +45,8 @@ package
 
         private var _heldKey:int = 0;       // 本模块当前按住的键（65=A 左 / 68=D 右）
         private var _heldAt:int = 0;
+        private var _lastMoveX:Number = NaN;
+        private var _lastMoveAt:int = 0;
         private var _vel:Dictionary = new Dictionary(true);
         private var _panel:DisplayObjectContainer = null;
 
@@ -111,6 +113,8 @@ package
             _startClickAt = 0;
             _apiFallbackAt = 0;
             _heldKey = 0;
+            _lastMoveX = NaN;
+            _lastMoveAt = 0;
             _vel = new Dictionary(true);
             _status = "准备中，正在打开活动面板…";
             if (_tickId < 0) _tickId = setInterval(tick, 50);
@@ -364,23 +368,6 @@ package
             var playerView:DisplayObject = findByName(panel, "fla_mcPlayers");
             if (!playerView) return;
 
-            // 关键修复：玩家对象未初始化监听器时，按键会被丢弃
-            // 检查 m_bIsA/m_bIsD 是否可读（undefined=未初始化，true/false=已就绪）
-            var playerReady:Boolean = true;
-            try
-            {
-                var aFlag:* = priv(playerView, "m_bIsA");
-                var dFlag:* = priv(playerView, "m_bIsD");
-                if (aFlag === undefined || dFlag === undefined) playerReady = false;
-            }
-            catch (e:Error) { playerReady = false; }
-            if (!playerReady)
-            {
-                _status = "玩家对象未就绪，等待初始化…";
-                _lastProgressAt = now; // 不触发卡死重开
-                return;
-            }
-
             // 收集掉落物（面板的直接子物体中类名为 YuanXiaoDrop 的精灵）
             var drops:Array = [];
             var n:int = panel.numChildren;
@@ -558,35 +545,51 @@ package
             var kc:* = cls("control.KeyControl");
             if (!kc) return;
             var now:int = getTimer();
+            var playerX:Number = NaN;
+            if (playerView) { try { playerX = Number(playerView.x); } catch (e0:Error) { } }
 
-            // 开始确认晚到会导致第一次按住未被玩家监听收到：标志不符时松开再按一次重新触发
-            if (dir != 0 && dir == _heldKey && now - _heldAt > 400 && playerView)
+            if (dir == _heldKey && dir != 0)
             {
-                var flag:Boolean = true;
-                try
+                // 游戏偶尔会漏掉 keyDown，或切换界面后清空按键状态。
+                // 用玩家实际位置判断是否还在移动；停住时短暂松开再按，重新触发游戏监听器。
+                if (!isNaN(playerX))
                 {
-                    flag = dir == 65 ? Boolean(priv(playerView, "m_bIsA")) : Boolean(priv(playerView, "m_bIsD"));
+                    if (isNaN(_lastMoveX) || Math.abs(playerX - _lastMoveX) > 1)
+                    {
+                        _lastMoveX = playerX;
+                        _lastMoveAt = now;
+                    }
+                    else if (_lastMoveAt == 0)
+                    {
+                        _lastMoveAt = now;
+                    }
+                    else if (now - _lastMoveAt >= 500 && now - _heldAt >= 500)
+                    {
+                        try { kc["doKeyUp"](dir); } catch (e1:Error) { }
+                        try { kc["doKeyDown"](dir); } catch (e2:Error) { }
+                        _heldAt = now;
+                        _lastMoveAt = now;
+                        _lastMoveX = playerX;
+                        info("检测到接球角色停滞，已重新触发移动按键");
+                    }
                 }
-                catch (e:Error) { }
-                // 玩家对象不在视图上时 priv 取不到（undefined→false）会误判，这里仅在取到布尔时才重按
-                if (flag === false && priv(playerView, dir == 65 ? "m_bIsA" : "m_bIsD") !== undefined)
-                {
-                    try { kc["doKeyUp"](dir); } catch (e2:Error) { }
-                    _heldKey = 0;
-                }
+                return;
             }
 
-            if (dir == _heldKey) return;
             if (_heldKey != 0)
             {
                 try { kc["doKeyUp"](_heldKey); } catch (e3:Error) { }
                 _heldKey = 0;
             }
+            _lastMoveX = NaN;
+            _lastMoveAt = 0;
             if (dir != 0)
             {
                 try { kc["doKeyDown"](dir); } catch (e4:Error) { }
                 _heldKey = dir;
                 _heldAt = now;
+                _lastMoveX = playerX;
+                _lastMoveAt = now;
             }
         }
 
@@ -599,6 +602,8 @@ package
                 try { kc["doKeyUp"](_heldKey); } catch (e:Error) { }
                 _heldKey = 0;
             }
+            _lastMoveX = NaN;
+            _lastMoveAt = 0;
         }
 
         // ============ 显示列表定位（只用公开 API） ============

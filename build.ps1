@@ -7,7 +7,7 @@
 #   .\build.ps1 -NoEncrypt              # 跳过 JS 混淆（开发调试用）
 # 产物:
 #   ElectronHost\build\小熊酱登录器-win32-ia32\小熊酱登录器.exe
-#   ElectronHost\build\小熊酱登录器-Chromium87-Windows.zip（并复制到仓库根目录）
+#   ElectronHost\build\小熊酱登录器-V<版本>-Chromium87-Windows.zip（含内置知识库）
 param(
   [ValidatePattern('^build(?:-[a-zA-Z0-9_-]+)?$')]
   [string]$BuildFolder = 'build',
@@ -23,7 +23,8 @@ $RootDir  = Split-Path -Parent $MyInvocation.MyCommand.Path
 $AppDir   = Join-Path $RootDir 'ElectronHost'
 $Build    = Join-Path $AppDir 'build.ps1'
 $AppName  = '小熊酱登录器'
-$ZipName  = "$AppName-Chromium87-Windows.zip"
+$Version  = (Get-Content (Join-Path $AppDir 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version
+$ZipName  = "$AppName-V$Version-Chromium87-Windows.zip"
 $Stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 
 function Step($msg) { Write-Host ('==> ' + $msg) }
@@ -101,12 +102,11 @@ foreach ($Rel in @('resources\flash\pepflashplayer.dll',
 }
 Step '包内必需文件校验通过'
 
-foreach ($Zip in @((Join-Path $OutDir $ZipName), (Join-Path $RootDir $ZipName))) {
-  if (Test-Path -LiteralPath $Zip) {
-    Write-Host ("    zip: {0} ({1} MB)" -f $Zip, [Math]::Round((Get-Item -LiteralPath $Zip).Length / 1MB, 1))
-  } else {
-    Write-Warning ('未生成 zip: ' + $Zip)
-  }
+$Zip = Join-Path $OutDir $ZipName
+if (Test-Path -LiteralPath $Zip) {
+  Write-Host ("    zip: {0} ({1} MB)" -f $Zip, [Math]::Round((Get-Item -LiteralPath $Zip).Length / 1MB, 1))
+} else {
+  Fail ('未生成唯一发布压缩包: ' + $Zip)
 }
 
 $Stopwatch.Stop()

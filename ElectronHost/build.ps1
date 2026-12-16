@@ -23,6 +23,11 @@ $BuildDir  = Join-Path $ScriptDir $BuildFolder
 # 运行时优先使用随包测试通过的 PPAPI 插件。
 $Arch      = 'ia32'
 $Version   = (Get-Content (Join-Path $ScriptDir 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version
+$KnowledgeArchive = Join-Path $ScriptDir 'resources\knowledge-base.zip'
+$ElectronVersion = (Get-Content (Join-Path $ScriptDir 'node_modules\electron\package.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version
+$ElectronZipName = "electron-v$ElectronVersion-win32-$Arch.zip"
+$ElectronZipDir = Join-Path $env:LOCALAPPDATA 'Temp\opencode\electron-cache'
+$ElectronZipPath = Join-Path $ElectronZipDir $ElectronZipName
 
 Set-Location $ScriptDir
 
@@ -55,6 +60,27 @@ if ($NoEncrypt) {
 }
 
 try {
+  # electron-packager otherwise tries to fetch Electron from the network. The
+  # installed electron package already contains the exact runtime for this build.
+  if (-not (Test-Path -LiteralPath $ElectronZipPath)) {
+    New-Item -ItemType Directory -Path $ElectronZipDir -Force | Out-Null
+    $ElectronDist = Join-Path $ScriptDir 'node_modules\electron\dist'
+    if (-not (Test-Path -LiteralPath (Join-Path $ElectronDist 'electron.exe'))) {
+      throw "Electron runtime is missing: $ElectronDist"
+    }
+    $ElectronEntries = Get-ChildItem -LiteralPath $ElectronDist | ForEach-Object { $_.Name }
+    & tar.exe -a -c -f $ElectronZipPath -C $ElectronDist @ElectronEntries
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $ElectronZipPath)) {
+      throw 'Failed to create local Electron runtime archive'
+    }
+  }
+
+  # Include a portable offline knowledge bundle in the release and app resources.
+  $KnowledgeFiles = Get-ChildItem (Join-Path $ScriptDir 'data\vector-db') -Filter '*-knowledge.json' -File
+  if (-not $KnowledgeFiles) { throw '未找到可打包的本地知识库文件' }
+  if (Test-Path -LiteralPath $KnowledgeArchive) { Remove-Item -LiteralPath $KnowledgeArchive -Force }
+  Compress-Archive -LiteralPath $KnowledgeFiles.FullName -DestinationPath $KnowledgeArchive -CompressionLevel Optimal
+
   # Compile the current ActionScript before packaging; the proxy loads
   # src/hook/dist/hook.swf at runtime, not Hook.as itself.
   # -SkipHook 复用已有 hook.swf（Hook.as 未改时省一次 mxmlc 编译）。
@@ -82,13 +108,17 @@ try {
     '--platform=win32', "--arch=$Arch", "--out=$BuildDir", '--overwrite',
     '--asar',                                   # asar 打包 app 源码，混淆后难以提取
     "--app-version=$Version",
+    "--electron-version=$ElectronVersion",
+    "--electron-zip-dir=$ElectronZipDir",
     "--icon=$(Join-Path $RootDir 'icon.ico')",
     '--extra-resource=resources/flash',
+    '--extra-resource=resources/knowledge-base.zip',
     '--win32metadata.CompanyName=maiyatang',
     '--win32metadata.ProductName=小熊酱登录器',
     '--win32metadata.FileDescription=4399 神将世界登录启动器',
     '--ignore=^/build$',
     '--ignore=/build-',
+    '--ignore=\.bak$',
     '--ignore=^/vercheck\.js$',
     '--ignore=^/obfuscate\.js$',
     '--ignore=^/tools$'
@@ -129,11 +159,9 @@ try {
     Write-Host "Verified: $PackagedFile"
   }
 
-  $ZipName  = "$AppName-Chromium87-Windows.zip"
+  $ZipName  = "$AppName-V$Version-Chromium87-Windows.zip"
   $ZipPath  = Join-Path $BuildDir $ZipName
-  $RootZip  = Join-Path $RootDir $ZipName
   if (Test-Path $ZipPath)  { Remove-Item $ZipPath -Force }
-  if (Test-Path $RootZip)  { Remove-Item $RootZip -Force }
 
   # tar (Windows 10+ 自带) 写 zip 能正确保留 UTF-8 文件名；失败时回退 Compress-Archive
   $zipped = $false
@@ -144,14 +172,13 @@ try {
   if (-not $zipped) {
     Compress-Archive -Path $AppDir.FullName -DestinationPath $ZipPath
   }
-  Copy-Item $ZipPath $RootZip -Force
-
   Write-Host ''
   Write-Host "Built: $Exe"
   Write-Host "Zip:   $ZipPath"
-  Write-Host "Zip:   $RootZip"
+  Write-Host '知识库已包含在 ZIP 内的 resources\knowledge-base.zip'
   Write-Host "Run:   `"$Exe`""
 } finally {
+  if (Test-Path -LiteralPath $KnowledgeArchive) { Remove-Item -LiteralPath $KnowledgeArchive -Force }
   # 恢复原始源码（无论成功还是失败）
   if ($Obfuscated) {
     Write-Host '==> Restoring original JS sources...'

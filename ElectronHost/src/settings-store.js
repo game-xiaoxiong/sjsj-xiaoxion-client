@@ -13,6 +13,8 @@ const DEFAULTS = {
     provider: 'custom',
     baseUrl: '',
     model: '',
+    apiKeySource: 'static',
+    apiKeyEnv: '',
     apiKeyEncrypted: ''
   },
   // 向量知识库目录（所有 AI 功能共用：答题器、PK、副本等）
@@ -160,6 +162,8 @@ function createSettingsStore(userDataPath, safeStorage, options) {
         provider: cleanText(value.model.provider, 30),
         baseUrl: cleanText(value.model.baseUrl, 300),
         model: cleanText(value.model.model, 120),
+        apiKeySource: value.model.apiKeySource === 'env' ? 'env' : 'static',
+        apiKeyEnv: cleanText(value.model.apiKeyEnv, 128),
         hasApiKey: !!value.model.apiKeyEncrypted
       },
       vectorStorePath: cleanText(value.vectorStorePath, 1024),
@@ -171,19 +175,28 @@ function createSettingsStore(userDataPath, safeStorage, options) {
     input = input && typeof input === 'object' ? input : {};
     const old = read();
     const next = clone(DEFAULTS);
-    next.theme = input.theme === 'fresh' ? 'fresh' : 'current';
+    next.theme = input.theme === undefined ? old.theme : (input.theme === 'fresh' ? 'fresh' : 'current');
 
     // 模型配置（单一）
     const modelInput = input.model || {};
     const baseUrl = cleanText(modelInput.baseUrl, 300);
-    if (validBaseUrl(baseUrl)) {
+    if (modelInput.clear === true) {
+      next.model = clone(DEFAULTS.model);
+    } else if (validBaseUrl(baseUrl)) {
       const key = cleanText(modelInput.apiKey, 2048);
+      const keySource = modelInput.apiKeySource === 'env' ? 'env' : 'static';
+      const keyEnv = cleanText(modelInput.apiKeyEnv, 128);
+      if (keySource === 'env' && keyEnv && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(keyEnv)) {
+        throw new Error('环境变量名称格式无效');
+      }
       const record = {
         id: cleanText(modelInput.id, 80) || ('model-' + Date.now()),
         name: cleanText(modelInput.name, 80) || '自定义模型',
         provider: cleanText(modelInput.provider, 30) || 'custom',
         baseUrl: baseUrl.replace(/\/+$/, ''),
-        model: cleanText(modelInput.model, 120)
+        model: cleanText(modelInput.model, 120),
+        apiKeySource: keySource,
+        apiKeyEnv: keySource === 'env' ? keyEnv : ''
       };
       if (key) Object.assign(record, encodeKey(key));
       else if (old.model && old.model.apiKeyEncrypted) record.apiKeyEncrypted = old.model.apiKeyEncrypted;
@@ -192,7 +205,9 @@ function createSettingsStore(userDataPath, safeStorage, options) {
       next.model = Object.assign({}, old.model);
     }
 
-    next.vectorStorePath = cleanText(input.vectorStorePath, 1024) || defaultVectorStorePath;
+    next.vectorStorePath = input.vectorStorePath === undefined
+      ? (cleanText(old.vectorStorePath, 1024) || defaultVectorStorePath)
+      : (cleanText(input.vectorStorePath, 1024) || defaultVectorStorePath);
     next.pk = input.pk === undefined ? normalizePk(old.pk) : normalizePk(input.pk);
     write(next);
     return getPublic();
@@ -201,26 +216,17 @@ function createSettingsStore(userDataPath, safeStorage, options) {
   function getRuntimeModel() {
     const value = read();
     if (value.model && value.model.baseUrl) {
+      const keySource = value.model.apiKeySource === 'env' ? 'env' : 'static';
+      const apiKey = keySource === 'env'
+        ? cleanText(process.env[cleanText(value.model.apiKeyEnv, 128)] || '', 2048)
+        : getCachedKey(value.model);
       return {
         id: value.model.id,
         name: value.model.name,
         provider: value.model.provider,
         baseUrl: value.model.baseUrl,
         model: value.model.model,
-        apiKey: getCachedKey(value.model)
-      };
-    }
-
-    // Optional env fallback: allows pre-configuring SenseNova key via system env var
-    const envKey = cleanText(process.env.sensenova || process.env.SENSENOVA || '', 2048);
-    if (envKey) {
-      return {
-        id: 'env-sensenova',
-        name: 'SenseNova (env)',
-        provider: 'sensenova',
-        baseUrl: cleanText(process.env.SENSENOVA_BASE_URL || process.env.sensenova_base_url, 300) || 'https://token.sensenova.cn/v1',
-        model: cleanText(process.env.SENSENOVA_MODEL || process.env.sensenova_model, 120) || 'sensenova-6.8-flash',
-        apiKey: envKey
+        apiKey: apiKey
       };
     }
     return null;

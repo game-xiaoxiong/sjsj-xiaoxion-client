@@ -1,7 +1,7 @@
 {
   "name": "maiyatang",
   "productName": "小熊酱登录器",
-  "version": "2.0.0",
+  "version": "1.0.0",
   "description": "4399《神将世界》登录启动器（Windows / Electron 11 / Chromium 87 内核 + Flash PPAPI 插件）",
   "main": "src/main.js",
   "license": "MIT",

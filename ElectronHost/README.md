@@ -1,17 +1,31 @@
 # 小熊酱登录器（ElectronHost）
 
+## 快速开始
+
+当前版本：**V1.0.0**。发布文件只有一个：`build/小熊酱登录器-V1.0.0-Chromium87-Windows.zip`。该压缩包内包含 Windows 程序和 `resources/knowledge-base.zip` 离线知识库。
+
+1. 将 ZIP 解压到一个有写入权限的目录；不要直接从压缩软件里运行。
+2. 运行解压目录中的 `小熊酱登录器.exe`，添加或选择游戏账号并登录。
+3. 如需使用 AI，在登录页右上角打开「设置」，填写兼容 OpenAI Chat Completions 的 API 地址和模型 ID。
+4. 选择 API Key 来源：手动输入密钥，或选择系统环境变量并填写变量名。环境变量应在启动登录器前设置；更新变量后重启登录器。
+5. 保存后打开游戏。答题会先查本地知识；只有知识库未命中且模型已配置时才请求模型。
+
+API Key 不回传到渲染进程；手动输入的密钥使用 Electron safeStorage 或 Windows DPAPI 加密。API 地址、模型 ID 和 API Key 都可以留空，此时程序仍可使用内置规则与本地知识库。
+
+## 知识库使用
+
+- 发布 ZIP 中的 `resources/knowledge-base.zip` 包含 `dati-knowledge.json`（答题知识）和 `pk-knowledge.json`（PK 知识）。程序会自动读取随包知识库，无需手动解压或选择目录。
+- 答题时先查当前用户的可写知识库，再查随包知识库。用户库未命中时，随包命中可以直接离线作答；两边都未命中时才调用已配置的模型。未配置模型且没有命中记录时，程序不会请求网络模型。
+- 服务端确认的答题结果会学习到当前用户的可写知识库，后续可离线复用。用户库优先级高于随包数据。
+- 可写知识库默认放在程序目录的 `data/vector-db`；如果安装目录不可写，自动回退到 `%APPDATA%\\小熊酱登录器\\vector-db`。设置文件保存在 `%APPDATA%\\小熊酱登录器\\settings.json`。
+- 随包知识库是发布种子数据，运行时只读；用户学习记录写入可写知识库。请保留发布 ZIP 中的 `resources/knowledge-base.zip`，避免离线题库缺失。
+- 开发者更新随程序发布的武魂/星魂知识时，可运行 `node tools/import-knowledge.js [源文件] [向量库目录]`。答题或躲猫猫学习到的新记录则由程序自动保存。
+
 ## 主控版设置
 
-登录页右上角的「设置」包含：
+「设置」只提供一套通用 AI 模型配置：API 地址、模型 ID，以及 API Key 的手动输入或环境变量读取。PK、答题和副本 Agent 共用这份模型配置；不同功能的本地规则和知识库逻辑在没有模型时仍可运行。
 
-- **基础设置**：当前深色金色配色、小清新薄荷绿配色。PK、答题、高难副本 Agent 不提供单独开关，默认常开。
-- **答题器设置**：AI 辅助答题开关、向量库目录选择。
-- **AI 模型**：日日新 SenseNova、OpenAI、DeepSeek 预设和 OpenAI Chat Completions 兼容的自定义 API 地址；支持保存多个配置并指定当前启用模型。调用 AI 时，题目/战况文本会发送给所选模型服务商；登录密码和 Cookie 不会发送。
-- API Key 不回传到渲染进程；优先由 Electron safeStorage 加密，Electron 11 Windows 环境使用当前 Windows 用户 DPAPI 加密。
-
-设置保存在当前 Windows 用户的 `settings.json`。向量库默认路径为程序目录下的 `data/vector-db`；若程序安装目录不可写，则自动回退到用户数据目录下的 `vector-db`。本地知识向量文件为 `maiyatang-knowledge.json`，使用中文字符 n-gram 特征向量做本地相似检索。
-
-程序目录下的 `maiyatang-knowledge.json`（148 个武魂、36 个星魂技能）随程序发布，启动时自动合并进当前向量库：按 key 更新，不动题库和 PK 经验，同一版本只导入一次（向量库目录里的 `.game-data-version` 记录版本）。手动导入：`node tools/import-knowledge.js [源文件] [向量库目录]`。
+用户知识库采用中文字符 n-gram 向量进行本地相似检索。程序随包提供答题、PK、武魂和星魂技能数据；答题正确结果和 PK 对局经验可以累积到用户目录，不会改写发布包内的只读种子库。
 
 ## 游戏会话与 Agent 接口
 
@@ -19,7 +33,7 @@
 
 - `GET /www_sjsj/myt/launcher/session`：读取当前会话的 Agent 能力、启用模型基本信息和动态端口；不返回 API Key。
 - `POST /www_sjsj/myt/launcher/agent/chat`：OpenAI 兼容模型调用入口。JSON 支持 `{"agent":"pk|quiz|dungeon","prompt":"..."}` 或 `messages` 数组。仅接受游戏站点 Origin；答题 Agent 还要求「AI 辅助答题」开启。服务端限制请求体、消息量、模型响应大小及并发数。
-- `POST /www_sjsj/myt/launcher/knowledge/resolve` / `knowledge/learn`：游戏端按题目/提示先检索本地向量库；未命中时用当前模型分析；服务端正确答案回传后写入本地库。
+- `POST /www_sjsj/myt/launcher/knowledge/resolve` / `knowledge/learn`：游戏端按题目/提示先检索用户向量库和随包知识库；两处都未命中时才调用已配置模型；服务端正确答案回传后写入用户本地库。
 
 Agent 类型：`pk`（PK 专家）、`quiz`（答题专家）、`dungeon`（高难副本专家），默认常开。「其他」Sheet 可单独测试煮酒和躲猫猫；诊断行显示本地命中/AI 回答/提交/判题/写库状态与题数进度。煮酒答题在提交后用服务端下发的正确选项学习；躲猫猫在服务端状态确认完成后保存提示词与服务器任务答案。
 

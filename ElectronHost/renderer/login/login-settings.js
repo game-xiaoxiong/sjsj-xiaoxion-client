@@ -12,22 +12,7 @@
     el.classList.toggle('err', !!error);
   }
 
-  function applyTheme(theme) {
-    const value = theme === 'fresh' ? 'fresh' : 'current';
-    document.documentElement.setAttribute('data-theme', value);
-    const radio = document.querySelector('input[name="theme"][value="' + value + '"]');
-    if (radio) radio.checked = true;
-  }
-
-  api.getSettings().then(function (value) {
-    if (value) {
-      settings = value;
-      applyTheme(settings.theme);
-    }
-  }).catch(function () { /* settings panel reports load errors when opened */ });
-
   function render() {
-    applyTheme(settings.theme);
     // AI 模型配置（单一）
     $('modelId').value = settings.model.id || '';
     $('modelName').value = settings.model.name || '';
@@ -35,21 +20,18 @@
     $('modelBaseUrl').value = settings.model.baseUrl || '';
     $('modelModelId').value = settings.model.model || '';
     $('modelApiKey').value = '';
+    $('modelApiKeySource').value = settings.model.apiKeySource === 'env' ? 'env' : 'static';
+    $('modelApiKeyEnv').value = settings.model.apiKeyEnv || '';
     $('modelApiKey').placeholder = settings.model.hasApiKey
       ? '已保存密钥（留空保留；输入新值可替换）'
       : '粘贴 API Key（可选）';
+    renderKeySource();
+  }
 
-    // 向量知识库目录
-    $('vectorPath').value = settings.vectorStorePath || '';
-
-    // PK 设置
-    const pk = settings.pk || {};
-    const cmd = pk.commander || {};
-    $('pkEnabled').checked = cmd.enabled !== false;
-    $('pkRateMode').value = cmd.rateMode || 'auto';
-    $('pkInterval').value = cmd.eventMinIntervalMs || 250;
-    $('pkReplay').checked = (pk.replay || {}).enabled !== false;
-    $('pkPolicyMode').value = pk.policyMode || 'rule';
+  function renderKeySource() {
+    const fromEnv = $('modelApiKeySource').value === 'env';
+    $('staticApiKeyFields').classList.toggle('hidden', fromEnv);
+    $('envApiKeyFields').classList.toggle('hidden', !fromEnv);
   }
 
   async function open() {
@@ -58,10 +40,6 @@
     try {
       settings = await api.getSettings();
       render();
-      const runtime = await api.settingsRuntime();
-      $('sessionPort').textContent = runtime.port
-        ? '游戏会话端口：' + runtime.host + ':' + runtime.port + '（动态 / 仅本机） · 已开窗口 ' + runtime.gameWindows
-        : '游戏会话端口：当前未启动（登录游戏时自动分配）';
       status('');
     } catch (error) {
       status('读取失败：' + (error.message || error), true);
@@ -69,14 +47,31 @@
   }
 
   async function save() {
-    const theme = document.querySelector('input[name="theme"]:checked');
     const modelId = $('modelModelId').value.trim();
+    const baseUrl = $('modelBaseUrl').value.trim();
+    const keySource = $('modelApiKeySource').value;
+    const keyEnv = $('modelApiKeyEnv').value.trim();
+    const apiKey = $('modelApiKey').value.trim();
+    if (!!baseUrl !== !!modelId) {
+      status('API 地址和模型 ID 请同时填写，或同时留空以关闭模型。', true);
+      return;
+    }
+    if (keySource === 'env' && keyEnv && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(keyEnv)) {
+      status('环境变量名称格式无效。', true);
+      return;
+    }
+    if (keySource === 'env' && baseUrl && !keyEnv) {
+      status('请填写 API Key 对应的环境变量名称。', true);
+      return;
+    }
     const model = {
       id: $('modelId').value.trim() || ('model-' + Date.now()),
       name: $('modelName').value.trim() || modelId || '自定义模型',
       provider: $('modelProvider').value.trim() || 'custom',
-      baseUrl: $('modelBaseUrl').value.trim(),
-      model: modelId
+      baseUrl: baseUrl,
+      model: modelId,
+      apiKeySource: keySource,
+      apiKeyEnv: keyEnv
     };
 
     // 验证 baseUrl
@@ -95,25 +90,14 @@
       }
     }
 
-    const apiKey = $('modelApiKey').value.trim();
     const payload = {
-      theme: theme ? theme.value : 'current',
-      model: model,
-      vectorStorePath: $('vectorPath').value.trim(),
-      pk: {
-        commander: {
-          enabled: $('pkEnabled').checked,
-          rateMode: $('pkRateMode').value,
-          eventMinIntervalMs: Number($('pkInterval').value) || 250
-        },
-        replay: { enabled: $('pkReplay').checked },
-        policyMode: $('pkPolicyMode').value
-      }
+      model: model
     };
 
     if (apiKey) {
       payload.model.apiKey = apiKey;
     }
+    if (!baseUrl && !modelId) payload.model.clear = true;
 
     $('settingsSave').disabled = true;
     status('正在保存…');
@@ -128,55 +112,12 @@
     }
   }
 
-  function addPreset(provider) {
-    const presets = {
-      sensenova: {
-        name: '日日新 SenseNova 6.8 Flash',
-        provider: 'sensenova',
-        baseUrl: 'https://token.sensenova.cn/v1',
-        model: 'sensenova-6.8-flash'
-      },
-      openai: { name: 'OpenAI', provider: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
-      deepseek: { name: 'DeepSeek', provider: 'deepseek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
-      custom: { name: '自定义模型', provider: 'custom', baseUrl: '', model: '' }
-    };
-    const preset = presets[provider] || presets.custom;
-    $('modelName').value = preset.name;
-    $('modelProvider').value = preset.provider;
-    $('modelBaseUrl').value = preset.baseUrl;
-    $('modelModelId').value = preset.model;
-    $('modelApiKey').value = '';
-    $('modelApiKey').placeholder = '粘贴 API Key（可选）';
-    $('modelId').value = '';
-    status('已加载预设配置，请补充 API Key 后保存');
-  }
-
   $('settingsBtn').addEventListener('click', open);
   $('settingsClose').addEventListener('click', function () { mask.classList.add('hidden'); });
   mask.addEventListener('mousedown', function (event) {
     if (event.target === mask) mask.classList.add('hidden');
   });
-  document.querySelectorAll('.settings-tab').forEach(function (tab) {
-    tab.addEventListener('click', function () {
-      document.querySelectorAll('.settings-tab').forEach(function (item) {
-        item.classList.toggle('on', item === tab);
-      });
-      document.querySelectorAll('.settings-pane').forEach(function (pane) {
-        pane.classList.toggle('on', pane.getAttribute('data-settings-pane') === tab.getAttribute('data-settings-tab'));
-      });
-    });
-  });
-  document.querySelectorAll('input[name="theme"]').forEach(function (radio) {
-    radio.addEventListener('change', function () { applyTheme(radio.value); });
-  });
-  $('vectorBrowse').addEventListener('click', async function () {
-    const path = await api.pickVectorDir();
-    if (path) $('vectorPath').value = path;
-  });
-  $('vectorClear').addEventListener('click', function () { $('vectorPath').value = ''; });
-  document.querySelectorAll('[data-model-preset]').forEach(function (button) {
-    button.addEventListener('click', function () { addPreset(button.getAttribute('data-model-preset')); });
-  });
+  $('modelApiKeySource').addEventListener('change', renderKeySource);
   $('settingsSave').addEventListener('click', save);
   document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape' && !mask.classList.contains('hidden')) mask.classList.add('hidden');

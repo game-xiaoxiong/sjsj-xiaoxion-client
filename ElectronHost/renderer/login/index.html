@@ -12,7 +12,7 @@
       <div class="topbar">
         <h1>小熊酱登录器</h1>
         <nav class="top-menu">
-          <button class="btn-ghost" id="settingsBtn" title="基础设置、AI 模型与向量知识库">设置</button>
+          <button class="btn-ghost" id="settingsBtn" title="AI 模型设置">设置</button>
           <button class="btn-ghost" id="trayBtn" title="最小化到系统托盘，右击托盘图标可选号登录；已开的账号再点一次则隐藏/显示其窗口">最小化托盘</button>
         </nav>
       </div>
@@ -92,106 +92,40 @@
       <div class="settings-head">
         <div>
           <div class="settings-title">设置</div>
-          <div class="settings-sub">基础设置、AI 模型与向量知识库</div>
+          <div class="settings-sub">AI 模型设置 · V1.0.0</div>
         </div>
         <button class="settings-close" id="settingsClose" aria-label="关闭">×</button>
       </div>
 
       <div class="settings-body">
-        <div class="settings-nav">
-          <button class="settings-tab on" data-settings-tab="general">基础设置</button>
-          <button class="settings-tab" data-settings-tab="model">AI 模型</button>
-          <button class="settings-tab" data-settings-tab="pk">校场 PK</button>
-        </div>
-
         <div class="settings-content">
-          <!-- 基础设置 -->
-          <div class="settings-pane on" data-settings-pane="general">
-            <h2>基础设置</h2>
-            <div class="setting-label">界面主题</div>
-            <div class="theme-options">
-              <label class="theme-card">
-                <input type="radio" name="theme" value="current" checked>
-                <span class="theme-swatch theme-current"></span>
-                <span><b>经典</b><small>深色金边</small></span>
-              </label>
-              <label class="theme-card">
-                <input type="radio" name="theme" value="fresh">
-                <span class="theme-swatch theme-fresh"></span>
-                <span><b>清新</b><small>浅色青绿</small></span>
-              </label>
-            </div>
-            <div id="sessionPort" class="setting-help"></div>
-          </div>
-
-          <!-- AI 模型（单一配置） -->
-          <div class="settings-pane" data-settings-pane="model">
+          <div class="settings-pane on" data-settings-pane="model">
             <h2>AI 模型</h2>
-            <div class="model-presets">
-              <button class="btn-ghost" type="button" data-model-preset="sensenova">日日新 SenseNova</button>
-              <button class="btn-ghost" type="button" data-model-preset="openai">OpenAI</button>
-              <button class="btn-ghost" type="button" data-model-preset="deepseek">DeepSeek</button>
-              <button class="btn-ghost" type="button" data-model-preset="custom">清空为自定义</button>
-            </div>
-
             <input type="hidden" id="modelId">
             <input type="hidden" id="modelName">
             <input type="hidden" id="modelProvider" value="custom">
 
-            <div class="setting-label">API 地址 <span class="required">*</span></div>
-            <input class="set-input" type="text" id="modelBaseUrl" placeholder="https://token.sensenova.cn/v1">
+            <div class="setting-label">API 地址</div>
+            <input class="set-input" type="text" id="modelBaseUrl" placeholder="https://api.example.com/v1">
 
-            <div class="setting-label">模型 ID <span class="required">*</span></div>
-            <input class="set-input" type="text" id="modelModelId" placeholder="sensenova-6.8-flash">
+            <div class="setting-label">模型 ID</div>
+            <input class="set-input" type="text" id="modelModelId" placeholder="例如：your-model-id">
 
-            <div class="setting-label">API Key <span class="required">*</span></div>
-            <input class="set-input" type="password" id="modelApiKey" autocomplete="new-password" placeholder="粘贴 API Key（可选）">
-            <div class="setting-help">密钥使用系统加密存储（Windows DPAPI / macOS Keychain / Linux libsecret），不会回显。</div>
-
-            <hr class="set-sep">
-
-            <div class="setting-label">向量知识库目录 <span class="required">*</span></div>
-            <div class="path-row">
-              <input type="text" id="vectorPath" placeholder="例如：V:\labubu\game\sjsj-xiaoxion-client\ElectronHost\data\vector-db">
-              <button class="btn-ghost" id="vectorBrowse" type="button">浏览…</button>
-              <button class="btn-ghost" id="vectorClear" type="button">清空</button>
-            </div>
-            <div class="setting-help">所有 AI 功能共用此目录。文件命名约定：<br>
-              <code>dati-knowledge.json</code>（答题器）、<code>pk-knowledge.json</code>（PK）、<code>dungeon-knowledge.json</code>（副本）……
-            </div>
-          </div>
-
-          <!-- 校场 PK -->
-          <div class="settings-pane" data-settings-pane="pk">
-            <h2>校场 PK</h2>
-            <label class="setting-toggle">
-              <input type="checkbox" id="pkEnabled" checked> 启用实时指挥
-            </label>
-            <div class="setting-help">战斗中自动发送技能指令（需在游戏内开启“校场助手”）。</div>
-
-            <div class="setting-label">指挥频率模式</div>
-            <select class="set-input" id="pkRateMode">
-              <option value="auto">自动（根据实测延迟自适应）</option>
-              <option value="hz2">2 Hz（每秒 2 次）</option>
-              <option value="hz1">1 Hz（每秒 1 次）</option>
-              <option value="event">仅事件驱动（回合切换/技能就绪）</option>
+            <div class="setting-label">API Key 来源</div>
+            <select class="set-input" id="modelApiKeySource">
+              <option value="static">手动输入</option>
+              <option value="env">读取系统环境变量</option>
             </select>
-
-            <div class="setting-label">最小事件间隔（毫秒）</div>
-            <input class="set-input" type="number" id="pkInterval" min="100" max="2000" step="50" value="250">
-            <div class="setting-help">rateMode=auto/hz2/hz1 时生效；event 模式忽略此值。</div>
-
-            <label class="setting-toggle">
-              <input type="checkbox" id="pkReplay" checked> 录制对战回放
-            </label>
-            <div class="setting-help">回放保存至 <code>ElectronHost/data/pk-replay/</code>，用于后续 BC 训练。</div>
-
-            <div class="setting-label">策略来源</div>
-            <select class="set-input" id="pkPolicyMode">
-              <option value="rule">规则启发式（内置）</option>
-              <option value="bc">行为克隆（需训练模型）</option>
-              <option value="hybrid">混合（规则 + BC）</option>
-            </select>
+            <div id="staticApiKeyFields">
+              <div class="setting-label">API Key</div>
+              <input class="set-input" type="password" id="modelApiKey" autocomplete="new-password" placeholder="粘贴 API Key（可选）">
+              <div class="setting-help">密钥使用系统加密存储，不会回显。留空时保留已保存的密钥。</div>
+            </div>
+            <div id="envApiKeyFields" class="hidden">
+              <div class="setting-label">环境变量名称</div>
+              <input class="set-input" type="text" id="modelApiKeyEnv" placeholder="例如：MYT_API_KEY" autocomplete="off">
+              <div class="setting-help">程序启动时读取该系统环境变量的当前值；修改系统变量后请重启程序。</div>
+            </div>
           </div>
         </div>
       </div>
