@@ -1,6 +1,8 @@
 'use strict';
 
 // 本地资源代理：游戏 session 经 session.setProxy() 指到这里。
+// 2026-12-15 起本模块由 proxy-child.js 在独立子进程内启动（主进程只做
+// fork/监控/设置推送，见 proxy-host.js）——本文件自身不感知进程边界。
 // 动态资源缓冲已于 2026-11-08 移除，SWF 一律回源：
 //   - 一切请求（SWF/登录接口/动态资源/html/js）→ 原样透传到源站；
 //   - https CONNECT → 隧道直通；flash.cn（Flash 中心更新/EOL 域）拦截并记录；
@@ -668,7 +670,8 @@ function start(opts) {
       try { socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'); } catch (e) { /* ignore */ }
     });
     server.once('error', reject);
-    server.listen(0, '127.0.0.1', function () {
+    // opts.port：代理子进程（proxy-host.js）重启时沿用原端口；0 = 随机。
+    server.listen(opts.port || 0, '127.0.0.1', function () {
       port = server.address().port;
       log('swf proxy listening on 127.0.0.1:' + port + ' (passthrough + hook inject)');
       log('secret-shop hook-log -> ' + resolveHookLogPath());

@@ -10,7 +10,9 @@ const loginService = require('./login-service');
 const { GameWindowManager, GAME_URL, findByWcId } = require('./game-window');
 const logger = require('./logger');
 const resourceManager = require('./resource-manager');
-const swfProxy = require('./swf-proxy');
+// 2026-12-15 网络波动修复·第 4 点：代理服务整体挪进独立子进程
+// （proxy-child.js），主进程只保留 fork/监控/设置推送的 proxy-host 门面。
+const swfProxy = require('./proxy-host');
 const gameSessionBridge = require('./game-session-bridge');
 const { createLocalKnowledgeStore } = require('./local-knowledge');
 const { createReplayStore } = require('./pk-replay');
@@ -560,7 +562,9 @@ ipcMain.handle('settings:get', function () {
 });
 
 ipcMain.handle('settings:save', function (e, value) {
-  return getSettingsStore().save(value);
+  const saved = getSettingsStore().save(value);
+  swfProxy.pushSettings(); // 最新设置快照同步给代理子进程（session/agent 路由用）
+  return saved;
 });
 
 ipcMain.handle('settings:runtime', function () {
